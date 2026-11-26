@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#4F46E5">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Fractionné">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon.svg">
+    <title>Calculateur Fractionné</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 10px 4px;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tab.active {
+            background: white;
+            color: #4F46E5;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+
+        .input-group {
+            margin-bottom: 25px;
+        }
+
+        .input-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .input-group label {
+            display: block;
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 10px;
+            font-size: 15px;
+        }
+
+        .distance-selector {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .distance-btn {
+            padding: 12px;
+            border: 2px solid #E5E7EB;
+            border-radius: 12px;
+            background: white;
+            font-size: 15px;
+            font-weight: 600;
+            color: #6B7280;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .distance-btn.active {
+            background: #4F46E5;
+            color: white;
+            border-color: #4F46E5;
+        }
+
+        .custom-distance {
+            display: none;
+            margin-top: 10px;
+        }
+
+        .custom-distance.active {
+            display: block;
+        }
+
+        .custom-distance input {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #E5E7EB;
+            border-radius: 12px;
+            font-size: 18px;
+            outline: none;
+            text-align: center;
+        }
+
+        .custom-distance input:focus {
+            border-color: #4F46E5;
+        }
+
+        .time-input-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            background: #F9FAFB;
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        .time-input-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .time-input-label {
+            font-size: 14px;
+            color: #6B7280;
+            font-weight: 600;
+        }
+
+        .time-input {
+            width: 80px;
+            padding: 12px;
+            border: 2px solid #E5E7EB;
+            border-radius: 12px;
+            font-size: 24px;
+            font-weight: 700;
+            text-align: center;
+            outline: none;
+            background: white;
+        }
+
+        .time-input:focus {
+            border-color: #4F46E5;
+        }
+
+        .time-separator {
+            font-size: 32px;
+            font-weight: 700;
+            color: #374151;
+            margin: 0 5px;
+        }
+
+        .number-input {
+            width: 100%;
+            padding: 14px;
+            border: 2px solid #E5E7EB;
+            border-radius: 12px;
+            font-size: 24px;
+            font-weight: 700;
+            text-align: center;
+            outline: none;
+            background: #F9FAFB;
+        }
+
+        .number-input:focus {
+            border-color: #4F46E5;
+            background: white;
+        }
+
+        .calculate-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.2s;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .calculate-btn:active {
+            transform: scale(0.98);
+        }
+
+        .result {
+            display: none;
+            text-align: center;
+            padding: 30px;
+        }
+
+        .result.show {
+            display: block;
+        }
+
+        .result-pace {
+            font-size: 48px;
+            font-weight: 700;
+            color: #4F46E5;
+            margin-bottom: 10px;
+        }
+
+        .result-label {
+            font-size: 16px;
+            color: #6B7280;
+            margin-bottom: 20px;
+        }
+
+        .result-details {
+            background: #F9FAFB;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: left;
+        }
+
+        .result-detail {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #E5E7EB;
+        }
+
+        .result-detail:last-child {
+            border-bottom: none;
+        }
+
+        .result-detail-label {
+            color: #6B7280;
+            font-weight: 500;
+        }
+
+        .result-detail-value {
+            color: #374151;
+            font-weight: 700;
+        }
+
+        .save-session-btn {
+            width: 100%;
+            padding: 14px;
+            background: #10B981;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+
+        .session-item {
+            background: #F9FAFB;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+            position: relative;
+        }
+
+        .session-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 15px;
+        }
+
+        .session-date {
+            font-size: 14px;
+            color: #6B7280;
+            font-weight: 500;
+        }
+
+        .session-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .session-reuse, .session-delete {
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .session-reuse {
+            background: #10B981;
+        }
+
+        .session-delete {
+            background: #EF4444;
+        }
+
+        .session-target {
+            font-size: 24px;
+            font-weight: 700;
+            color: #4F46E5;
+            margin-bottom: 10px;
+        }
+
+        .session-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .session-info-item {
+            font-size: 13px;
+            color: #6B7280;
+        }
+
+        .session-info-value {
+            font-weight: 600;
+            color: #374151;
+        }
+
+        .session-actual {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+
+        .session-actual-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 10px;
+        }
+
+        .actual-times {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 10px;
+        }
+
+        .actual-time-group {
+            background: #F9FAFB;
+            padding: 12px;
+            border-radius: 8px;
+        }
+
+        .actual-time-label {
+            font-size: 11px;
+            color: #6B7280;
+            margin-bottom: 8px;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .actual-time-inputs {
+            display: flex;
+            gap: 5px;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .actual-time-input {
+            width: 50px;
+            padding: 8px;
+            border: 2px solid #E5E7EB;
+            border-radius: 6px;
+            font-size: 18px;
+            font-weight: 600;
+            text-align: center;
+            outline: none;
+            background: white;
+        }
+
+        .actual-time-input:focus {
+            border-color: #4F46E5;
+        }
+
+        .time-separator-small {
+            font-size: 18px;
+            font-weight: 700;
+            color: #6B7280;
+        }
+
+        .session-comment {
+            margin-top: 10px;
+        }
+
+        .session-comment textarea {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #E5E7EB;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+            resize: vertical;
+            min-height: 60px;
+        }
+
+        .session-comment textarea:focus {
+            border-color: #4F46E5;
+            outline: none;
+        }
+
+        .save-actual-btn {
+            width: 100%;
+            padding: 10px;
+            background: #4F46E5;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        .session-saved-actual {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .actual-display {
+            text-align: center;
+            padding: 12px;
+            background: #F3F4F6;
+            border-radius: 8px;
+        }
+
+        .actual-display-label {
+            font-size: 11px;
+            color: #6B7280;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        .actual-display-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: #10B981;
+        }
+
+        .actual-display-value.slow {
+            color: #EF4444;
+        }
+
+        .actual-display-value.fast {
+            color: #10B981;
+        }
+
+        .session-comment-display {
+            font-size: 13px;
+            color: #374151;
+            font-style: italic;
+            margin-top: 10px;
+            padding: 10px;
+            background: #F3F4F6;
+            border-radius: 6px;
+        }
+
+        .empty-history {
+            text-align: center;
+            padding: 40px 20px;
+            color: #6B7280;
+        }
+
+        .empty-history-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+
+        .distance-history {
+            background: #F0F9FF;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+            border: 2px solid #BAE6FD;
+        }
+
+        .distance-history-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .distance-history-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #0284C7;
+            margin-bottom: 15px;
+        }
+
+        .distance-history-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .history-stat {
+            background: white;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .history-stat-label {
+            font-size: 11px;
+            color: #6B7280;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        .history-stat-value {
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        .history-stat-value.best {
+            color: #10B981;
+        }
+
+        .history-stat-value.worst {
+            color: #EF4444;
+        }
+
+        .distance-history-sessions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .history-session-item {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .history-session-date {
+            font-size: 12px;
+            color: #6B7280;
+            margin-bottom: 8px;
+        }
+
+        .history-session-details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            font-size: 13px;
+        }
+
+        .history-session-detail {
+            color: #374151;
+        }
+
+        .history-session-detail strong {
+            font-weight: 700;
+            color: #0284C7;
+        }
+
+        .history-session-times {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid #E5E7EB;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .history-time-badge {
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .history-time-badge.min {
+            background: #D1FAE5;
+            color: #065F46;
+        }
+
+        .history-time-badge.max {
+            background: #FEE2E2;
+            color: #991B1B;
+        }
+
+        .no-history {
+            text-align: center;
+            padding: 20px;
+            color: #6B7280;
+            font-size: 14px;
+        }
+
+        .backup-section {
+            background: #FEF3C7;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 2px solid #FDE68A;
+        }
+
+        .backup-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #92400E;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .backup-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .backup-btn {
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .backup-btn:active {
+            transform: scale(0.95);
+        }
+
+        .export-btn {
+            background: #10B981;
+            color: white;
+        }
+
+        .import-btn {
+            background: #3B82F6;
+            color: white;
+        }
+
+        .backup-info {
+            margin-top: 15px;
+            padding: 12px;
+            background: white;
+            border-radius: 8px;
+            font-size: 13px;
+            color: #6B7280;
+            text-align: center;
+        }
+
+        .backup-count {
+            font-weight: 700;
+            color: #92400E;
+        }
+
+        .import-section {
+            margin-top: 15px;
+            padding: 15px;
+            background: white;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .import-section.show {
+            display: block;
+        }
+
+        .import-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #374151;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .import-textarea {
+            width: 100%;
+            min-height: 150px;
+            padding: 12px;
+            border: 2px solid #E5E7EB;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 11px;
+            margin-bottom: 10px;
+            resize: vertical;
+        }
+
+        .import-textarea:focus {
+            border-color: #4F46E5;
+            outline: none;
+        }
+
+        .import-instructions {
+            background: #EFF6FF;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            color: #1E40AF;
+            margin-bottom: 10px;
+            line-height: 1.4;
+        }
+
+        .import-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .restore-btn {
+            background: #10B981;
+            color: white;
+        }
+
+        .cancel-btn {
+            background: #6B7280;
+            color: white;
+        }
+
+        .export-section {
+            margin-top: 15px;
+            padding: 15px;
+            background: white;
+            border-radius: 10px;
+            display: none;
+        }
+
+        .export-section.show {
+            display: block;
+        }
+
+        .export-textarea {
+            width: 100%;
+            min-height: 150px;
+            padding: 12px;
+            border: 2px solid #E5E7EB;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 11px;
+            margin-bottom: 10px;
+            resize: vertical;
+        }
+
+        .export-instructions {
+            background: #EFF6FF;
+            padding: 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            color: #1E40AF;
+            margin-bottom: 10px;
+            line-height: 1.4;
+        }
+
+        .export-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .copy-btn {
+            background: #F59E0B;
+            color: white;
+        }
+
+        .close-btn {
+            background: #6B7280;
+            color: white;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1F2937;
+            color: white;
+            padding: 16px 24px;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 600;
+            z-index: 2000;
+            display: none;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+
+        .toast.show {
+            display: block;
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateX(-50%) translateY(100px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(-50%) translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 3000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+            animation: fadeIn 0.2s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            max-width: 400px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            animation: scaleIn 0.2s ease;
+        }
+
+        @keyframes scaleIn {
+            from { transform: scale(0.9); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #374151;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .modal-message {
+            font-size: 15px;
+            color: #6B7280;
+            margin-bottom: 20px;
+            line-height: 1.6;
+            white-space: pre-line;
+        }
+
+        .modal-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .modal-btn {
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .modal-btn:active {
+            transform: scale(0.95);
+        }
+
+        .modal-btn-primary {
+            background: #4F46E5;
+            color: white;
+        }
+
+        .modal-btn-danger {
+            background: #EF4444;
+            color: white;
+        }
+
+        .modal-btn-secondary {
+            background: #E5E7EB;
+            color: #374151;
+        }
+
+        .modal-btn-success {
+            background: #10B981;
+            color: white;
+        }
+
+        .modal-btn-full {
+            grid-column: 1 / -1;
+        }
+
+        /* ===== MODE TABS CALCULATEUR ===== */
+        .calc-mode-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .calc-mode-btn {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #E5E7EB;
+            border-radius: 10px;
+            background: white;
+            font-size: 14px;
+            font-weight: 600;
+            color: #6B7280;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .calc-mode-btn.active {
+            background: #4F46E5;
+            color: white;
+            border-color: #4F46E5;
+        }
+
+        /* ===== VMA ===== */
+        .vma-card {
+            background: linear-gradient(135deg, #EDE9FE, #DDD6FE);
+            border: 2px solid #C4B5FD;
+        }
+
+        .vma-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #5B21B6;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .vma-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .vma-item {
+            background: white;
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+        .vma-item:active {
+            border-color: #7C3AED;
+        }
+
+        .converter-field {
+            margin-bottom: 16px;
+        }
+
+        .converter-field label, .converter-label {
+            display: block;
+            font-size: 14px;
+            font-weight: 700;
+            color: #374151;
+            margin-bottom: 6px;
+        }
+
+        .converter-inputs {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .converter-inputs input, .converter-field > input {
+            min-width: 0;
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #C4B5FD;
+            border-radius: 10px;
+            font-size: 18px;
+        }
+
+        .converter-inputs input {
+            flex: 1;
+            text-align: center;
+        }
+
+        input:focus-visible, select:focus-visible, button:focus-visible, textarea:focus-visible {
+            outline: 3px solid #F59E0B;
+            outline-offset: 2px;
+        }
+
+        .vma-item-pct {
+            font-size: 13px;
+            font-weight: 700;
+            color: #7C3AED;
+            margin-bottom: 4px;
+        }
+
+        .vma-item-pace {
+            font-size: 20px;
+            font-weight: 800;
+            color: #1F2937;
+        }
+
+        .vma-item-time {
+            font-size: 11px;
+            color: #6B7280;
+            margin-top: 2px;
+        }
+
+        .vma-input-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .vma-input-row label {
+            font-size: 14px;
+            font-weight: 600;
+            color: #5B21B6;
+            white-space: nowrap;
+        }
+
+        .vma-input-row input {
+            flex: 1;
+            min-width: 0;
+            padding: 10px;
+            border: 2px solid #C4B5FD;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: 700;
+            text-align: center;
+            outline: none;
+            background: white;
+        }
+
+        .vma-input-row input:focus {
+            border-color: #7C3AED;
+        }
+
+        /* ===== GRAPHIQUE ===== */
+        .chart-container {
+            background: #F9FAFB;
+            border-radius: 12px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+
+        .chart-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #374151;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .chart-canvas-wrap {
+            overflow-x: auto;
+        }
+
+        /* ===== FILTRE HISTORIQUE ===== */
+        .history-filters {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+
+        .filter-select {
+            flex: 1;
+            min-width: 120px;
+            padding: 10px;
+            border: 2px solid #E5E7EB;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #374151;
+            background: white;
+            outline: none;
+        }
+
+        .filter-select:focus {
+            border-color: #4F46E5;
+        }
+
+        /* ===== RÉSUMÉ MENSUEL ===== */
+        .monthly-summary {
+            background: linear-gradient(135deg, #EFF6FF, #DBEAFE);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border: 2px solid #BFDBFE;
+        }
+
+        .monthly-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #1D4ED8;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .monthly-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .monthly-stat {
+            background: white;
+            border-radius: 8px;
+            padding: 10px;
+            text-align: center;
+        }
+
+        .monthly-stat-label {
+            font-size: 10px;
+            color: #6B7280;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .monthly-stat-value {
+            font-size: 18px;
+            font-weight: 800;
+            color: #1D4ED8;
+        }
+
+        /* ===== PARTAGE ===== */
+        .share-btn {
+            background: #F59E0B;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 6px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* ===== TIMER ===== */
+        .timer-card {
+            text-align: center;
+            transition: background 0.5s ease;
+        }
+
+        .timer-card.phase-effort {
+            background: linear-gradient(135deg, #FEF3C7, #FDE68A);
+        }
+
+        .timer-card.phase-recovery {
+            background: linear-gradient(135deg, #D1FAE5, #A7F3D0);
+        }
+
+        .timer-card.phase-done {
+            background: linear-gradient(135deg, #EDE9FE, #DDD6FE);
+        }
+
+        .timer-phase {
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+            color: #374151;
+        }
+
+        .timer-rep {
+            font-size: 15px;
+            color: #6B7280;
+            font-weight: 600;
+            margin-bottom: 16px;
+        }
+
+        .timer-display {
+            font-size: 80px;
+            font-weight: 800;
+            color: #1F2937;
+            line-height: 1;
+            margin-bottom: 20px;
+            font-family: 'Courier New', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .timer-progress {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .timer-progress-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #E5E7EB;
+            transition: background 0.3s, transform 0.2s;
+        }
+
+        .timer-progress-dot.done {
+            background: #10B981;
+        }
+
+        .timer-progress-dot.active {
+            background: #4F46E5;
+            transform: scale(1.4);
+        }
+
+        .timer-controls {
+            display: flex;
+            gap: 12px;
+        }
+
+        .timer-btn {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .timer-btn:active {
+            transform: scale(0.95);
+        }
+
+        .timer-btn-primary {
+            background: #4F46E5;
+            color: white;
+        }
+
+        .timer-btn-secondary {
+            background: #E5E7EB;
+            color: #374151;
+        }
+
+        .launch-timer-btn {
+            width: 100%;
+            padding: 14px;
+            background: #F59E0B;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>⏱️ Fractionné</h1>
+            <p>Calculez votre allure cible</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" aria-pressed="true" onclick="switchTab('calculator')">Calculateur</button>
+            <button class="tab" aria-pressed="false" onclick="switchTab('vma')">VMA</button>
+            <button class="tab" aria-pressed="false" onclick="switchTab('pace')">Allures</button>
+            <button class="tab" aria-pressed="false" onclick="switchTab('history')">Historique</button>
+        </div>
+
+        <div id="calculatorTab" class="tab-content active">
+            <!-- Mode selector -->
+            <div class="calc-mode-tabs">
+                <button class="calc-mode-btn active" id="modeNormalBtn" aria-pressed="true" onclick="switchCalcMode('normal')">Temps → Allure</button>
+                <button class="calc-mode-btn" id="modeInverseBtn" aria-pressed="false" onclick="switchCalcMode('inverse')">Allure → Temps</button>
+            </div>
+            <div class="card">
+                <div class="input-group">
+                    <label>Distance</label>
+                    <div class="distance-selector" id="normalDistanceSelector">
+                        <button class="distance-btn" data-distance="200">200m</button>
+                        <button class="distance-btn" data-distance="300">300m</button>
+                        <button class="distance-btn" data-distance="400">400m</button>
+                        <button class="distance-btn" data-distance="800">800m</button>
+                        <button class="distance-btn" data-distance="1000">1000m</button>
+                        <button class="distance-btn" data-distance="1200">1200m</button>
+                        <button class="distance-btn" data-distance="custom">Libre</button>
+                    </div>
+                    <div class="custom-distance" id="customDistance">
+                        <input type="number" inputmode="numeric" id="customDistanceInput" aria-label="Distance libre en mètres" placeholder="Distance en mètres" min="1">
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>Temps par répétition</label>
+                    <div class="time-input-container">
+                        <div class="time-input-group">
+                            <div class="time-input-label">Minutes</div>
+                            <input type="number" inputmode="numeric" class="time-input" id="minutesInput" aria-label="Temps par répétition : minutes" value="0" min="0">
+                        </div>
+                        <div class="time-separator">:</div>
+                        <div class="time-input-group">
+                            <div class="time-input-label">Secondes</div>
+                            <input type="number" inputmode="numeric" class="time-input" id="secondsInput" aria-label="Temps par répétition : secondes" value="0" min="0" max="59">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label for="repsInput">Nombre de répétitions</label>
+                    <input type="number" inputmode="numeric" class="number-input" id="repsInput" value="5" min="1" max="30">
+                </div>
+
+                <div class="input-group">
+                    <label>Récupération entre les reps</label>
+                    <div class="time-input-container">
+                        <div class="time-input-group">
+                            <div class="time-input-label">Minutes</div>
+                            <input type="number" inputmode="numeric" class="time-input" id="restMinutesInput" aria-label="Récupération : minutes" value="1" min="0" max="30">
+                        </div>
+                        <div class="time-separator">:</div>
+                        <div class="time-input-group">
+                            <div class="time-input-label">Secondes</div>
+                            <input type="number" inputmode="numeric" class="time-input" id="restSecondsInput" aria-label="Récupération : secondes" value="30" min="0" max="59">
+                        </div>
+                    </div>
+                </div>
+
+                <button class="calculate-btn" onclick="calculate()">Calculer l'allure</button>
+            </div>
+
+            <!-- Mode inverse : Allure -> Temps -->
+            <div class="card" id="inverseCard" style="display:none;">
+                <div class="input-group">
+                    <label>Distance</label>
+                    <div class="distance-selector" id="inverseDistanceSelector">
+                        <button class="distance-btn" data-distance="200">200m</button>
+                        <button class="distance-btn" data-distance="300">300m</button>
+                        <button class="distance-btn" data-distance="400">400m</button>
+                        <button class="distance-btn" data-distance="800">800m</button>
+                        <button class="distance-btn" data-distance="1000">1000m</button>
+                        <button class="distance-btn" data-distance="1200">1200m</button>
+                        <button class="distance-btn" data-distance="custom">Libre</button>
+                    </div>
+                    <div class="custom-distance" id="inverseCustomDistance">
+                        <input type="number" inputmode="numeric" id="inverseCustomDistanceInput" aria-label="Distance libre en mètres" placeholder="Distance en mètres" min="1">
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>Allure cible (min/km)</label>
+                    <div class="time-input-container">
+                        <div class="time-input-group">
+                            <div class="time-input-label">Minutes</div>
+                            <input type="number" inputmode="numeric" class="time-input" id="paceMinInput" aria-label="Allure cible : minutes par kilomètre" value="4" min="1" max="20">
+                        </div>
+                        <div class="time-separator">:</div>
+                        <div class="time-input-group">
+                            <div class="time-input-label">Secondes</div>
+                            <input type="number" inputmode="numeric" class="time-input" id="paceSecInput" aria-label="Allure cible : secondes par kilomètre" value="30" min="0" max="59">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label for="inverseRepsInput">Nombre de répétitions</label>
+                    <input type="number" inputmode="numeric" class="number-input" id="inverseRepsInput" value="5" min="1" max="30">
+                </div>
+
+                <div class="input-group">
+                    <label>Récupération entre les reps</label>
+                    <div class="time-input-container">
+                        <div class="time-input-group">
+                            <div class="time-input-label">Minutes</div>
+                            <input type="number" inputmode="numeric" class="time-input" id="inverseRestMinInput" aria-label="Récupération : minutes" value="1" min="0" max="30">
+                        </div>
+                        <div class="time-separator">:</div>
+                        <div class="time-input-group">
+                            <div class="time-input-label">Secondes</div>
+                            <input type="number" inputmode="numeric" class="time-input" id="inverseRestSecInput" aria-label="Récupération : secondes" value="30" min="0" max="59">
+                        </div>
+                    </div>
+                </div>
+
+                <button class="calculate-btn" onclick="calculateInverse()">Calculer le temps</button>
+            </div>
+
+            <div class="card result" id="result">
+                <div class="result-pace" id="resultPace">5:30</div>
+                <div class="result-label">min/km</div>
+                <div class="result-details">
+                    <div class="result-detail">
+                        <span class="result-detail-label">Distance totale</span>
+                        <span class="result-detail-value" id="totalDistance">-</span>
+                    </div>
+                    <div class="result-detail">
+                        <span class="result-detail-label">Temps total</span>
+                        <span class="result-detail-value" id="totalTime">-</span>
+                    </div>
+                    <div class="result-detail">
+                        <span class="result-detail-label">Vitesse</span>
+                        <span class="result-detail-value" id="speed">-</span>
+                    </div>
+                </div>
+                <button class="save-session-btn" onclick="saveSession()">💾 Enregistrer la séance</button>
+                <button class="launch-timer-btn" onclick="launchTimer()">▶️ Lancer le timer</button>
+            </div>
+
+            <div class="card timer-card" id="timerCard" style="display:none;">
+                <div class="timer-phase" id="timerPhase">🏃 EFFORT</div>
+                <div class="timer-rep" id="timerRep">Rép 1 / 5</div>
+                <div class="timer-display" id="timerDisplay">01:30</div>
+                <div class="timer-progress" id="timerProgress"></div>
+                <div class="timer-controls">
+                    <button class="timer-btn timer-btn-primary" id="timerStartPause" onclick="toggleTimer()">▶️ Démarrer</button>
+                    <button class="timer-btn timer-btn-secondary" onclick="resetTimer()">⏹ Reset</button>
+                </div>
+            </div>
+
+            <div class="card distance-history" id="distanceHistory" style="display: none;">
+                <div class="distance-history-header">
+                    <div class="distance-history-title" id="historyTitle">Historique 400m</div>
+                    <div class="distance-history-stats" id="historyStats"></div>
+                </div>
+                <div class="distance-history-sessions" id="historySessions"></div>
+            </div>
+        </div>
+
+        <!-- Onglet VMA -->
+        <div id="vmaTab" class="tab-content">
+            <div class="card vma-card">
+                <div class="vma-title">📊 Allures en % de VMA</div>
+                <div class="vma-input-row">
+                    <label for="vmaInput">VMA (km/h) :</label>
+                    <input type="number" inputmode="decimal" id="vmaInput" value="14" min="6" max="30" step="any" oninput="updateVmaGrid()">
+                </div>
+                <div class="vma-input-row">
+                    <label for="vmaDistanceSelect">Distance :</label>
+                    <select id="vmaDistanceSelect" style="flex:1;padding:10px;border:2px solid #C4B5FD;border-radius:10px;font-size:16px;font-weight:700;outline:none;" onchange="updateVmaGrid()">
+                        <option value="200">200m</option>
+                        <option value="300">300m</option>
+                        <option value="400" selected>400m</option>
+                        <option value="500">500m</option>
+                        <option value="800">800m</option>
+                        <option value="1000">1000m</option>
+                        <option value="1200">1200m</option>
+                    </select>
+                </div>
+                <div class="vma-grid" id="vmaGrid"></div>
+            </div>
+        </div>
+
+        <div id="historyTab" class="tab-content">
+            <div class="card" style="padding: 15px 20px;">
+                <div id="monthlySummary"></div>
+                <div style="font-size:13px; font-weight:700; color:#6B7280; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:8px;">🔍 Filtrer</div>
+                <div class="history-filters">
+                    <select class="filter-select" id="filterDistance" aria-label="Filtrer par distance" onchange="displaySessions()">
+                        <option value="">Toutes distances</option>
+                    </select>
+                    <select class="filter-select" id="filterSort" aria-label="Trier les séances" onchange="displaySessions()">
+                        <option value="date-desc">Plus récent</option>
+                        <option value="date-asc">Plus ancien</option>
+                        <option value="dist-asc">Distance ↑</option>
+                        <option value="dist-desc">Distance ↓</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="card">
+                <div id="sessionsList"></div>
+            </div>
+
+            <div class="backup-section">
+                <div class="backup-title">💾 Sauvegarde & Restauration</div>
+                <div class="backup-buttons">
+                    <button class="backup-btn export-btn" onclick="showExport()">📤 Exporter</button>
+                    <button class="backup-btn import-btn" onclick="showImport()">📥 Importer</button>
+                </div>
+                <div class="backup-info">
+                    <span class="backup-count" id="backupCount">0</span> séance(s) enregistrée(s)
+                </div>
+
+                <!-- Section Export -->
+                <div class="export-section" id="exportSection">
+                    <div class="import-title">📤 Exporter vos données</div>
+                    <div class="export-actions">
+                        <button class="backup-btn export-btn" onclick="downloadExport()">⬇️ Télécharger .json</button>
+                        <button class="backup-btn copy-btn" onclick="copyExportData()">📋 Copier texte</button>
+                    </div>
+                    <textarea class="export-textarea" id="exportTextarea" readonly style="display:none; margin-top:10px;"></textarea>
+                    <div style="margin-top:10px; text-align:right;">
+                        <button class="backup-btn close-btn" onclick="closeExport()">Fermer</button>
+                    </div>
+                </div>
+
+                <!-- Section Import -->
+                <div class="import-section" id="importSection">
+                    <div class="import-title">📥 Importer vos données</div>
+                    <div class="import-instructions">
+                        <strong>Option 1 — Fichier .json :</strong><br>
+                        <input type="file" id="importFileInput" aria-label="Fichier de sauvegarde" accept=".json"
+                               style="margin-top:8px; width:100%; font-size:14px;"
+                               onchange="importFromFile(event)">
+                    </div>
+                    <div class="import-instructions" style="margin-top:10px;">
+                        <strong>Option 2 — Coller le texte :</strong>
+                    </div>
+                    <textarea class="import-textarea" id="importTextarea" aria-label="Contenu de la sauvegarde" placeholder="Collez ici le contenu de votre sauvegarde..."></textarea>
+                    <div class="import-actions">
+                        <button class="backup-btn restore-btn" onclick="restoreData()">✅ Restaurer</button>
+                        <button class="backup-btn cancel-btn" onclick="closeImport()">Annuler</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="paceTab" class="tab-content">
+            <!-- Convertisseur interactif -->
+            <div class="card" style="padding: 20px;">
+                <div style="font-size:16px; font-weight:700; color:#374151; margin-bottom:16px; text-align:center;">Convertisseur distance, chrono et allure</div>
+                <div class="converter-field">
+                    <label for="convDistance">Distance (km)</label>
+                    <input type="number" id="convDistance" inputmode="decimal" min="0.001" step="any" placeholder="Ex. 10 ou 21,0975" oninput="updateConverter('distance')">
+                </div>
+                <div class="converter-field">
+                    <span class="converter-label">Chrono</span>
+                    <div class="converter-inputs">
+                        <input type="number" id="convHours" aria-label="Chrono : heures" inputmode="numeric" min="0" step="1" placeholder="hh" oninput="updateConverter('time')">
+                        <span>:</span>
+                        <input type="number" id="convMinutes" aria-label="Chrono : minutes" inputmode="numeric" min="0" max="59" step="1" placeholder="mm" oninput="updateConverter('time')">
+                        <span>:</span>
+                        <input type="number" id="convSeconds" aria-label="Chrono : secondes" inputmode="decimal" min="0" max="59.999999" step="any" placeholder="ss" oninput="updateConverter('time')">
+                    </div>
+                </div>
+                <div class="converter-field">
+                    <span class="converter-label">Allure (min/km)</span>
+                    <div class="converter-inputs">
+                        <input type="number" id="convPaceMin" aria-label="Allure : minutes par kilomètre" inputmode="numeric" min="0" step="1" placeholder="mm" oninput="updateConverter('pace')">
+                        <span>:</span>
+                        <input type="number" id="convPaceSec" aria-label="Allure : secondes par kilomètre" inputmode="decimal" min="0" max="59.999999" step="any" placeholder="ss" oninput="updateConverter('pace')">
+                    </div>
+                </div>
+                <div class="converter-field">
+                    <label for="convSpeed">Vitesse (km/h)</label>
+                    <input type="number" id="convSpeed" inputmode="decimal" min="0.001" step="any" placeholder="Ex. 12" oninput="updateConverter('speed')">
+                </div>
+                <p id="convHint" style="font-size:13px; color:#6B7280;" aria-live="polite">Saisissez une allure ou une vitesse, ou une distance et un chrono.</p>
+                <div id="convResult" style="margin-top:16px; background:#F5F3FF; border-radius:12px; padding:14px; text-align:center; display:none;">
+                    <div id="convResultText" style="font-size:14px; color:#4F46E5; font-weight:600; line-height:1.8; white-space:pre-line;" aria-live="polite"></div>
+                </div>
+            </div>
+            <!-- Tableau de référence -->
+            <div class="card" style="padding: 20px;">
+                <div style="font-size:15px; font-weight:700; color:#374151; margin-bottom:6px; text-align:center;">Tableau de référence</div>
+                <div style="font-size:12px; color:#6B7280; text-align:center; margin-bottom:14px;">Appuyez sur une ligne pour la charger dans le calculateur</div>
+                <div style="overflow-x:auto;">
+                    <table id="paceTable" style="width:100%; border-collapse:collapse; font-size:13px;"></table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <!-- Modal de confirmation -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalMessage">
+            <div class="modal-title" id="modalTitle">Confirmation</div>
+            <div class="modal-message" id="modalMessage">Message</div>
+            <div class="modal-buttons" id="modalButtons"></div>
+        </div>
+    </div>
+
+    <script src="core.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
