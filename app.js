@@ -85,10 +85,36 @@ const VMA_PERCENTAGES = [
     { pct: 110, label: '110%', desc: 'Sprint' },
 ];
 
+const VMA_STORAGE_KEY = 'fractionne_vma';
+
 // Charger les sessions au démarrage
 loadSessions();
+restoreVmaSettings();
 updateVmaGrid();
 displaySessions(); // peupler les filtres dès le départ
+
+function restoreVmaSettings() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(VMA_STORAGE_KEY));
+        const select = document.getElementById('vmaDistanceSelect');
+        if (Number.isFinite(saved.vma) && saved.vma >= 6 && saved.vma <= 30) {
+            document.getElementById('vmaInput').value = saved.vma;
+        }
+        if ([...select.options].some(option => option.value === String(saved.distance))) {
+            select.value = String(saved.distance);
+        }
+    } catch (error) {
+        // Aucune préférence valide : les valeurs par défaut restent en place
+    }
+}
+
+function saveVmaSettings(vma, distance) {
+    try {
+        localStorage.setItem(VMA_STORAGE_KEY, JSON.stringify({ vma, distance }));
+    } catch (error) {
+        // Les préférences sont facultatives
+    }
+}
 
 function loadSessions() {
     try {
@@ -770,6 +796,7 @@ function updateVmaGrid() {
         grid.textContent = 'Saisissez une VMA valide entre 6 et 30 km/h.';
         return;
     }
+    saveVmaSettings(vma, dist);
 
     grid.innerHTML = VMA_PERCENTAGES.map(item => {
         const speedKmh      = vma * item.pct / 100;
