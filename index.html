@@ -1608,11 +1608,11 @@
                 <div class="vma-title">📊 Allures en % de VMA</div>
                 <div class="vma-input-row">
                     <label for="vmaInput">VMA (km/h) :</label>
-                    <input type="number" inputmode="decimal" id="vmaInput" value="14" min="6" max="30" step="any" oninput="updateVmaGrid()">
+                    <input type="number" inputmode="decimal" id="vmaInput" value="14" min="6" max="30" step="any" oninput="updateAndSaveVma()">
                 </div>
                 <div class="vma-input-row">
                     <label for="vmaDistanceSelect">Distance :</label>
-                    <select id="vmaDistanceSelect" style="flex:1;padding:10px;border:2px solid #C4B5FD;border-radius:10px;font-size:16px;font-weight:700;outline:none;" onchange="updateVmaGrid()">
+                    <select id="vmaDistanceSelect" style="flex:1;padding:10px;border:2px solid #C4B5FD;border-radius:10px;font-size:16px;font-weight:700;outline:none;" onchange="updateAndSaveVma()">
                         <option value="200">200m</option>
                         <option value="300">300m</option>
                         <option value="400" selected>400m</option>
@@ -1655,7 +1655,7 @@
                     <button class="backup-btn import-btn" onclick="showImport()">📥 Importer</button>
                 </div>
                 <div class="backup-info">
-                    <span class="backup-count" id="backupCount">0</span> séance(s) enregistrée(s)
+                    <span class="backup-count" id="backupCount">0</span> séance(s) enregistrée(s). La VMA et sa distance sont aussi incluses.
                 </div>
 
                 <!-- Section Export -->

@@ -73,6 +73,24 @@
         });
     }
 
+    function normalizeBackup(data, allowedDistances) {
+        const legacy = Array.isArray(data);
+        if (!legacy && (!data || typeof data !== 'object' || data.version !== 1)) {
+            throw new Error('Format de sauvegarde inconnu');
+        }
+        const sessions = normalizeSessions(legacy ? data : data.sessions);
+        const settings = legacy ? null : data.vma;
+        if (settings !== null && settings !== undefined) {
+            if (typeof settings !== 'object' || Array.isArray(settings) ||
+                !Number.isFinite(settings.vma) || settings.vma < 6 || settings.vma > 30 ||
+                !Number.isInteger(settings.distance) || !allowedDistances.includes(settings.distance)) {
+                throw new Error('VMA ou distance invalide');
+            }
+        }
+        if (sessions.length === 0 && !settings) throw new Error('Aucune donnée trouvée');
+        return { sessions, vma: settings ? { vma: settings.vma, distance: settings.distance } : null };
+    }
+
     function calculateEquivalents(distanceKm, fixed, value) {
         if (!Number.isFinite(distanceKm) || distanceKm <= 0 || !Number.isFinite(value) || value <= 0) {
             return null;
@@ -127,7 +145,7 @@
     }
 
     const api = {
-        parseClock, formatClock, normalizeSession, normalizeSessions,
+        parseClock, formatClock, normalizeSession, normalizeSessions, normalizeBackup,
         calculateEquivalents, summarizeTrainingDistances
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

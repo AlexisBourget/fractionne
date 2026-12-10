@@ -95,24 +95,33 @@ displaySessions(); // peupler les filtres dès le départ
 
 function restoreVmaSettings() {
     try {
-        const saved = JSON.parse(localStorage.getItem(VMA_STORAGE_KEY));
-        const select = document.getElementById('vmaDistanceSelect');
-        if (Number.isFinite(saved.vma) && saved.vma >= 6 && saved.vma <= 30) {
-            document.getElementById('vmaInput').value = saved.vma;
-        }
-        if ([...select.options].some(option => option.value === String(saved.distance))) {
-            select.value = String(saved.distance);
-        }
+        const saved = readVmaSettings();
+        if (saved) applyVmaSettings(saved);
     } catch (error) {
-        // Aucune préférence valide : les valeurs par défaut restent en place
+        showToast('❌ Impossible de lire la VMA enregistrée');
     }
+}
+
+function vmaDistances() {
+    return [...document.getElementById('vmaDistanceSelect').options].map(option => Number(option.value));
+}
+
+function readVmaSettings() {
+    const saved = localStorage.getItem(VMA_STORAGE_KEY);
+    if (saved === null) return null;
+    return FractionneCore.normalizeBackup({ version: 1, sessions: [], vma: JSON.parse(saved) }, vmaDistances()).vma;
+}
+
+function applyVmaSettings(settings) {
+    document.getElementById('vmaInput').value = settings.vma;
+    document.getElementById('vmaDistanceSelect').value = String(settings.distance);
 }
 
 function saveVmaSettings(vma, distance) {
     try {
         localStorage.setItem(VMA_STORAGE_KEY, JSON.stringify({ vma, distance }));
     } catch (error) {
-        // Les préférences sont facultatives
+        showToast('❌ Impossible d’enregistrer la VMA');
     }
 }
 
@@ -174,13 +183,35 @@ function showToast(message) {
 }
 
 // ============ EXPORT ============
-function showExport() {
-    if (sessions.length === 0 && unreadableBackup === null) {
-        showToast('❌ Aucune séance à exporter');
-        return;
+function exportData() {
+    if (unreadableBackup !== null) return unreadableBackup;
+    if (storageReadError) {
+        showToast('❌ Impossible d’exporter les séances enregistrées');
+        return null;
     }
+    try {
+        let vma = readVmaSettings();
+        if (!vma) {
+            const input = document.getElementById('vmaInput');
+            if (input.value === '' || !input.validity.valid) throw new Error('VMA invalide');
+            vma = FractionneCore.normalizeBackup({
+                version: 1, sessions: [], vma: {
+                    vma: Number(input.value),
+                    distance: Number(document.getElementById('vmaDistanceSelect').value)
+                }
+            }, vmaDistances()).vma;
+        }
+        return JSON.stringify({ version: 1, sessions, vma }, null, 2);
+    } catch (error) {
+        showToast('❌ Impossible d’exporter la VMA enregistrée');
+        return null;
+    }
+}
+
+function showExport() {
+    const dataStr = exportData();
+    if (dataStr === null) return;
     closeImport();
-    const dataStr = unreadableBackup !== null ? unreadableBackup : JSON.stringify(sessions, null, 2);
     document.getElementById('exportTextarea').value = dataStr;
     const exportSection = document.getElementById('exportSection');
     exportSection.classList.add('show');
@@ -188,11 +219,8 @@ function showExport() {
 }
 
 function downloadExport() {
-    if (sessions.length === 0 && unreadableBackup === null) {
-        showToast('❌ Aucune séance à exporter');
-        return;
-    }
-    const dataStr = unreadableBackup !== null ? unreadableBackup : JSON.stringify(sessions, null, 2);
+    const dataStr = exportData();
+    if (dataStr === null) return;
     const date = new Date().toISOString().slice(0, 10);
     const filename = `fractionne_${date}.json`;
     const blob = new Blob([dataStr], { type: 'application/json' });
@@ -266,15 +294,15 @@ async function restoreData() {
         showToast('❌ Import désactivé : données existantes illisibles');
         return;
     }
-    let validData;
+    let backup;
     try {
-        validData = FractionneCore.normalizeSessions(JSON.parse(text));
-        if (validData.length === 0) throw new Error('Aucune séance trouvée');
+        backup = FractionneCore.normalizeBackup(JSON.parse(text), vmaDistances());
     } catch (error) {
         showAlert(`Import annulé : ${error.message}. Aucune donnée n’a été modifiée.`, '❌ Sauvegarde invalide');
         return;
     }
 
+    const validData = backup.sessions;
     const currentIds = new Set(sessions.map(s => s.timestamp));
     const newSessions = validData.filter(s => {
         if (currentIds.has(s.timestamp)) return false;
@@ -285,7 +313,7 @@ async function restoreData() {
     let importedCount = validData.length;
     if (sessions.length > 0) {
         const choice = await showChoiceModal(
-            `${validData.length} séance(s) trouvée(s)\nActuellement : ${sessions.length}\nNouvelles : ${newSessions.length}`,
+            `${validData.length} séance(s) trouvée(s)\nActuellement : ${sessions.length}\nNouvelles : ${newSessions.length}${backup.vma ? '\nLa VMA et sa distance seront remplacées.' : '\nLa VMA actuelle sera conservée.'}`,
             'Mode d’import',
             [
                 { text: 'Annuler', class: 'modal-btn-secondary', value: 'cancel' },
@@ -306,10 +334,34 @@ async function restoreData() {
         }
     }
     nextSessions.sort((a, b) => b.timestamp - a.timestamp);
-    if (!saveSessions(nextSessions)) return;
+    let previousVma;
+    if (backup.vma) {
+        try {
+            previousVma = localStorage.getItem(VMA_STORAGE_KEY);
+            localStorage.setItem(VMA_STORAGE_KEY, JSON.stringify(backup.vma));
+        } catch (error) {
+            showToast('❌ Import annulé : impossible d’enregistrer la VMA');
+            return;
+        }
+    }
+    if (!saveSessions(nextSessions)) {
+        if (backup.vma) {
+            try {
+                if (previousVma === null) localStorage.removeItem(VMA_STORAGE_KEY);
+                else localStorage.setItem(VMA_STORAGE_KEY, previousVma);
+            } catch (error) {
+                showAlert('Les séances n’ont pas été importées et la VMA précédente n’a pas pu être rétablie.', '❌ Import incomplet');
+            }
+        }
+        return;
+    }
+    if (backup.vma) {
+        applyVmaSettings(backup.vma);
+        updateVmaGrid();
+    }
     displaySessions();
     closeImport();
-    showToast(`✅ ${importedCount} séance(s) importée(s)`);
+    showToast(`✅ ${importedCount} séance(s) importée(s)${backup.vma ? ' et VMA restaurée' : ''}`);
 }
 
 function closeImport() {
@@ -796,8 +848,6 @@ function updateVmaGrid() {
         grid.textContent = 'Saisissez une VMA valide entre 6 et 30 km/h.';
         return;
     }
-    saveVmaSettings(vma, dist);
-
     grid.innerHTML = VMA_PERCENTAGES.map(item => {
         const speedKmh      = vma * item.pct / 100;
         const paceSecPerKm  = 3600 / speedKmh;
@@ -816,6 +866,14 @@ function updateVmaGrid() {
             <div class="vma-item-time">→ ${tMin}:${tSec.toString().padStart(2,'0')} / ${dist}m</div>
         </button>`;
     }).join('');
+}
+
+function updateAndSaveVma() {
+    updateVmaGrid();
+    const input = document.getElementById('vmaInput');
+    if (input.value !== '' && input.validity.valid && Number.isFinite(Number(input.value))) {
+        saveVmaSettings(Number(input.value), Number(document.getElementById('vmaDistanceSelect').value));
+    }
 }
 
 function loadVmaToCalc(dist, timePerRepSec, paceMin, paceSec) {

@@ -2,7 +2,7 @@
 
 Application web locale de calcul et de suivi de séances. Ouvrir `index.html` dans un navigateur. Pour utiliser l'installation et le mode hors ligne, servir les fichiers sur HTTPS ou sur `localhost`.
 
-Les séances sont enregistrées dans le navigateur, sur l'appareil et l'origine utilisés. Exporter régulièrement une sauvegarde JSON : elles ne sont pas synchronisées entre appareils et peuvent disparaître si les données du navigateur sont effacées. L'import vérifie toute la sauvegarde avant de proposer une fusion ou un remplacement.
+Les séances, la VMA et sa distance sont enregistrées dans le navigateur, sur l'appareil et l'origine utilisés. Exporter régulièrement une sauvegarde JSON : elles ne sont pas synchronisées entre appareils et peuvent disparaître si les données du navigateur sont effacées. L'import vérifie toute la sauvegarde avant de proposer une fusion ou un remplacement des séances ; si elle contient une VMA, celle-ci et sa distance remplacent les valeurs locales. Les anciennes sauvegardes de séances restent compatibles et conservent la VMA locale.
 
 Dans **Allures**, choisir 10 km, semi, marathon ou saisir une distance personnalisée, puis renseigner un chrono, une allure ou une vitesse. Les décimales acceptent la virgule ou le point. Sans distance, un chrono et une allure ou une vitesse permettent de la calculer. Lorsqu'on modifie la distance, la dernière valeur saisie entre chrono, allure et vitesse est conservée. L'affichage de l'allure et du chrono est arrondi au centième de seconde ; les calculs conservent leur précision.
 

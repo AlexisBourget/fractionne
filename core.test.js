@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { normalizeSessions, calculateEquivalents, summarizeTrainingDistances } = require('./core.js');
+const { normalizeSessions, normalizeBackup, calculateEquivalents, summarizeTrainingDistances } = require('./core.js');
 
 const legacySession = {
     distance: 400, timePerRep: 90, minutes: 1, seconds: 30, reps: 5,
@@ -21,6 +21,90 @@ test('une séance mal formée invalide toute la sauvegarde', () => {
     assert.throws(() => normalizeSessions([legacySession, { ...legacySession, seconds: 75 }]), /Séance 2/);
     assert.throws(() => normalizeSessions([null]), /Séance 1/);
     assert.throws(() => normalizeSessions([{ ...legacySession, minTime: '2:00', maxTime: '1:30' }]), /Temps réels/);
+});
+
+test('les sauvegardes anciennes ou contenant une VMA sont compatibles', () => {
+    const distances = [200, 400, 800];
+    const legacy = normalizeBackup([legacySession], distances);
+    assert.equal(legacy.sessions.length, 1);
+    assert.equal(legacy.vma, null);
+    const backup = normalizeBackup({ version: 1, sessions: [], vma: { vma: 16.5, distance: 800 } }, distances);
+    assert.deepEqual(backup.vma, { vma: 16.5, distance: 800 });
+    assert.equal(backup.sessions.length, 0);
+    assert.throws(() => normalizeBackup({ version: 1, sessions: [legacySession], vma: { vma: 40, distance: 800 } }, distances), /VMA/);
+    assert.throws(() => normalizeBackup({ version: 1, sessions: [], vma: { vma: 16, distance: 999 } }, distances), /distance/);
+    assert.throws(() => normalizeBackup({ version: 2, sessions: [], vma: null }, distances), /Format/);
+});
+
+function createBackupApp() {
+    const storage = new Map();
+    const elements = {
+        vmaInput: { value: '14', validity: { valid: true } },
+        vmaDistanceSelect: { value: '400', options: [200, 400, 800].map(value => ({ value: String(value) })) },
+        importTextarea: { value: '' },
+        importFileInput: { value: '' },
+        importSection: { classList: { remove() {} } },
+        backupCount: {}
+    };
+    const script = fs.readFileSync(require.resolve('./app.js'), 'utf8');
+    const start = script.indexOf('function restoreVmaSettings()');
+    const end = script.indexOf('// ============ TABS', start);
+    assert.ok(start >= 0 && end > start);
+    const context = vm.createContext({
+        document: { getElementById: id => elements[id] },
+        localStorage: {
+            getItem: key => storage.has(key) ? storage.get(key) : null,
+            setItem: (key, value) => storage.set(key, value),
+            removeItem: key => storage.delete(key)
+        },
+        FractionneCore: require('./core.js'),
+        JSON
+    });
+    vm.runInContext(`const VMA_STORAGE_KEY = 'fractionne_vma'; let sessions = [];
+        let storageReadError = false; let unreadableBackup = null;` + script.slice(start, end) + `
+        showToast = message => { globalThis.message = message; };
+        showAlert = message => { globalThis.alert = message; };
+        displaySessions = () => {};
+        updateVmaGrid = () => {};
+        showChoiceModal = async () => 'merge';`, context);
+    return { context, elements, storage };
+}
+
+test('export et import restaurent la VMA sans séances et conservent les anciennes sauvegardes', async () => {
+    const app = createBackupApp();
+    assert.deepEqual(JSON.parse(app.context.exportData()).vma, { vma: 14, distance: 400 });
+    app.storage.set('fractionne_vma', JSON.stringify({ vma: 16.5, distance: 800 }));
+    const exported = app.context.exportData();
+    assert.deepEqual(JSON.parse(exported), { version: 1, sessions: [], vma: { vma: 16.5, distance: 800 } });
+    app.storage.set('fractionne_vma', JSON.stringify({ vma: 14, distance: 400 }));
+    app.elements.importTextarea.value = exported;
+    await app.context.restoreData();
+    assert.equal(app.elements.vmaInput.value, 16.5);
+    assert.equal(app.elements.vmaDistanceSelect.value, '800');
+    assert.equal(JSON.parse(app.storage.get('fractionne_vma')).vma, 16.5);
+    app.elements.importTextarea.value = JSON.stringify([legacySession]);
+    await app.context.restoreData();
+    assert.equal(JSON.parse(app.storage.get('fractionne_vma')).vma, 16.5);
+    assert.equal(JSON.parse(app.storage.get('fractionne_sessions')).length, 1);
+    app.elements.importTextarea.value = JSON.stringify({ version: 1, sessions: [], vma: { vma: 3, distance: 800 } });
+    await app.context.restoreData();
+    assert.match(app.context.alert, /VMA/);
+    assert.equal(JSON.parse(app.storage.get('fractionne_sessions')).length, 1);
+    assert.equal(JSON.parse(app.storage.get('fractionne_vma')).vma, 16.5);
+});
+
+test('un échec de stockage des séances rétablit la VMA avant import', async () => {
+    const app = createBackupApp();
+    const previous = JSON.stringify({ vma: 14, distance: 400 });
+    app.storage.set('fractionne_vma', previous);
+    app.context.localStorage.setItem = (key, value) => {
+        if (key === 'fractionne_sessions') throw new Error('Stockage plein');
+        app.storage.set(key, value);
+    };
+    app.elements.importTextarea.value = JSON.stringify({ version: 1, sessions: [], vma: { vma: 16.5, distance: 800 } });
+    await app.context.restoreData();
+    assert.equal(app.storage.get('fractionne_vma'), previous);
+    assert.match(app.context.message, /impossible/);
 });
 
 test('un chrono et une distance donnent une allure non arrondie', () => {
