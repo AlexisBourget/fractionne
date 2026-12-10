@@ -402,7 +402,9 @@ function converterParts(seconds, hours) {
     return {
         hours: hours ? Math.floor(totalMinutes / 60) : 0,
         minutes: hours ? totalMinutes % 60 : totalMinutes,
-        seconds: (hundredths % 6000 / 100).toFixed(2)
+        seconds: (hundredths % 6000 / 100).toFixed(2),
+        // Dans les champs, on n'affiche pas de décimales inutiles : 16 plutôt que 16.00
+        fieldSeconds: String(Number((hundredths % 6000 / 100).toFixed(2)))
     };
 }
 
@@ -478,11 +480,11 @@ function updateConverter(changed) {
     if (converterFixed !== 'time') {
         document.getElementById('convHours').value = usable && timeParts ? timeParts.hours : '';
         document.getElementById('convMinutes').value = usable && timeParts ? timeParts.minutes : '';
-        document.getElementById('convSeconds').value = usable && timeParts ? timeParts.seconds : '';
+        document.getElementById('convSeconds').value = usable && timeParts ? timeParts.fieldSeconds : '';
     }
     if (converterFixed !== 'pace') {
         document.getElementById('convPaceMin').value = usable ? paceParts.minutes : '';
-        document.getElementById('convPaceSec').value = usable ? paceParts.seconds : '';
+        document.getElementById('convPaceSec').value = usable ? paceParts.fieldSeconds : '';
     }
     if (converterFixed !== 'speed') {
         document.getElementById('convSpeed').value = usable ? result.speed.toFixed(2) : '';

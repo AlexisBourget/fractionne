@@ -100,6 +100,16 @@ test('le convertisseur calcule chrono et distance manquants avec des décimales'
     assert.equal(converter.elements.convResult.style.display, 'none');
 });
 
+test('les secondes entières s’affichent sans décimales dans les champs', () => {
+    const converter = createConverter();
+    converter.set('convDistance', '10', 'distance');
+    converter.set('convMinutes', '48', 'time');
+    assert.equal(converter.elements.convPaceSec.value, '48');
+    assert.equal(converter.elements.convSeconds.value, '');
+    converter.set('convSpeed', '15', 'speed');
+    assert.equal(converter.elements.convPaceSec.value, '0');
+});
+
 test('les minutes du chrono doivent être valides et inférieures à 60', () => {
     const converter = createConverter();
     converter.set('convDistance', '5', 'distance');
