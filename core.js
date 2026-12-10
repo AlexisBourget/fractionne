@@ -86,7 +86,50 @@
         return Object.values(result).every(Number.isFinite) ? result : null;
     }
 
-    const api = { parseClock, formatClock, normalizeSession, normalizeSessions, calculateEquivalents };
+    function summarizeTrainingDistances(sessions) {
+        const distanceCounts = new Map();
+        let latestTimestamp = 0;
+        sessions.forEach(session => {
+            distanceCounts.set(session.distance, (distanceCounts.get(session.distance) || 0) + 1);
+            latestTimestamp = Math.max(latestTimestamp, session.timestamp);
+        });
+
+        const byDistance = [...distanceCounts.entries()]
+            .map(([distance, count]) => ({ distance, count }))
+            .sort((a, b) => b.count - a.count || a.distance - b.distance);
+        if (sessions.length === 0) return { byDistance, months: [] };
+
+        const latestDate = new Date(latestTimestamp);
+        const months = [];
+        const monthIndexes = new Map();
+        for (let offset = 11; offset >= 0; offset--) {
+            const date = new Date(latestDate.getFullYear(), latestDate.getMonth() - offset, 1);
+            const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+            monthIndexes.set(key, months.length);
+            months.push({
+                key,
+                label: date.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' }),
+                short: 0,
+                long: 0
+            });
+        }
+
+        sessions.forEach(session => {
+            const date = new Date(session.timestamp);
+            const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+            const monthIndex = monthIndexes.get(key);
+            if (monthIndex === undefined) return;
+            if (session.distance <= 400) months[monthIndex].short++;
+            else months[monthIndex].long++;
+        });
+
+        return { byDistance, months };
+    }
+
+    const api = {
+        parseClock, formatClock, normalizeSession, normalizeSessions,
+        calculateEquivalents, summarizeTrainingDistances
+    };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.FractionneCore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

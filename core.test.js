@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizeSessions, calculateEquivalents } = require('./core.js');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const { normalizeSessions, calculateEquivalents, summarizeTrainingDistances } = require('./core.js');
 
 const legacySession = {
     distance: 400, timePerRep: 90, minutes: 1, seconds: 30, reps: 5,
@@ -34,4 +36,123 @@ test('la distance conserve la valeur choisie et rejette les valeurs invalides', 
     assert.equal(calculateEquivalents(10, 'time', 3000).pace, 300);
     assert.equal(calculateEquivalents(0, 'time', 3000), null);
     assert.equal(calculateEquivalents(10, 'time', NaN), null);
+});
+
+function createConverter() {
+    const elements = {};
+    for (const id of ['convDistance', 'convHours', 'convMinutes', 'convSeconds', 'convPaceMin',
+        'convPaceSec', 'convSpeed', 'convHint', 'convResult', 'convResultText']) {
+        elements[id] = { value: '', style: {}, dataset: {}, validity: { valid: true } };
+    }
+    for (const id of ['convHours', 'convMinutes', 'convPaceMin']) {
+        elements[id].type = 'number';
+        Object.defineProperty(elements[id], 'valueAsNumber', { get() { return Number(this.value); } });
+    }
+    for (const id of ['convDistance', 'convSeconds', 'convPaceSec', 'convSpeed']) {
+        elements[id].type = 'text';
+        elements[id].dataset.min = id === 'convDistance' || id === 'convSpeed' ? '0.001' : '0';
+    }
+    elements.convSeconds.dataset.max = elements.convPaceSec.dataset.max = '59.999999';
+    const script = fs.readFileSync(require.resolve('./app.js'), 'utf8');
+    const start = script.indexOf('// ============ CONVERTISSEUR DISTANCE');
+    const end = script.indexOf('// ============ MODE CALCULATEUR', start);
+    assert.ok(start >= 0 && end > start);
+    const context = vm.createContext({
+        document: { getElementById: id => elements[id], querySelectorAll: () => [] },
+        FractionneCore: require('./core.js'),
+        formatRaceTime: seconds => String(seconds)
+    });
+    vm.runInContext(script.slice(start, end), context);
+    return {
+        elements,
+        set(id, value, field) {
+            elements[id].value = value;
+            context.updateConverter(field);
+        }
+    };
+}
+
+test('le convertisseur accepte la virgule sans modifier la distance saisie', () => {
+    const converter = createConverter();
+    converter.set('convDistance', '5,5', 'distance');
+    converter.set('convMinutes', '30', 'time');
+    assert.equal(converter.elements.convDistance.value, '5,5');
+    assert.equal(converter.elements.convPaceMin.value, 5);
+    assert.equal(converter.elements.convPaceSec.value, '27.27');
+    assert.equal(converter.elements.convSpeed.value, '11.00');
+    converter.set('convDistance', '5,5,5', 'distance');
+    assert.equal(converter.elements.convResult.style.display, 'none');
+    assert.match(converter.elements.convHint.textContent, /distance valide/);
+});
+
+test('le convertisseur calcule chrono et distance manquants avec des décimales', () => {
+    const converter = createConverter();
+    converter.set('convSpeed', '12,5', 'speed');
+    converter.set('convMinutes', '48', 'time');
+    assert.equal(converter.elements.convDistance.value, '10');
+    converter.set('convDistance', '5', 'distance');
+    assert.equal(converter.elements.convMinutes.value, '48');
+    assert.equal(converter.elements.convPaceMin.value, 9);
+    converter.set('convSpeed', '12,5', 'speed');
+    assert.equal(converter.elements.convMinutes.value, 24);
+    converter.set('convSpeed', '0', 'speed');
+    assert.equal(converter.elements.convResult.style.display, 'none');
+});
+
+test('la navigation passe au champ suivant sans interrompre une saisie incomplète', () => {
+    const script = fs.readFileSync(require.resolve('./app.js'), 'utf8');
+    const start = script.indexOf('function setupInputNavigation(');
+    const end = script.indexOf('function setupCalculatorInputs(', start);
+    assert.ok(start >= 0 && end > start);
+    const context = vm.createContext({});
+    vm.runInContext(script.slice(start, end), context);
+    const listeners = {};
+    const input = {
+        value: '',
+        setAttribute(name, value) { this[name] = value; },
+        addEventListener(name, callback) { listeners[name] = callback; }
+    };
+    const next = { focused: false, focus() { this.focused = true; } };
+    context.setupInputNavigation(input, next, field => /^\d{2}$/.test(field.value));
+    input.value = '1';
+    listeners.input({ inputType: 'insertText' });
+    assert.equal(next.focused, false);
+    input.value = '12';
+    listeners.input({ inputType: 'deleteContentBackward' });
+    assert.equal(next.focused, false);
+    listeners.input({ inputType: 'insertText', isComposing: true });
+    assert.equal(next.focused, false);
+    listeners.input({ inputType: 'insertText' });
+    assert.equal(next.focused, true);
+    next.focused = false;
+    let prevented = false;
+    listeners.keydown({ key: 'Enter', preventDefault() { prevented = true; } });
+    assert.equal(prevented, true);
+    assert.equal(next.focused, true);
+});
+
+test('la synthèse historique compte les séances par distance et par mois', () => {
+    const timestamp = (month, day) => new Date(2026, month, day).getTime();
+    const summary = summarizeTrainingDistances([
+        { distance: 200, timestamp: timestamp(0, 5) },
+        { distance: 800, timestamp: timestamp(0, 12) },
+        { distance: 200, timestamp: timestamp(1, 3) },
+        { distance: 400, timestamp: timestamp(1, 18) }
+    ]);
+
+    assert.deepEqual(summary.byDistance, [
+        { distance: 200, count: 2 },
+        { distance: 400, count: 1 },
+        { distance: 800, count: 1 }
+    ]);
+    assert.equal(summary.months.length, 12);
+    assert.deepEqual(summary.months[10], {
+        key: '2026-01',
+        label: new Date(2026, 0, 1).toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' }),
+        short: 1,
+        long: 1
+    });
+    assert.equal(summary.months[11].key, '2026-02');
+    assert.equal(summary.months[11].short, 2);
+    assert.equal(summary.months[11].long, 0);
 });

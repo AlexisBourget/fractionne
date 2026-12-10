@@ -73,6 +73,7 @@ let currentResult = null;
 let sessions = [];
 let storageReadError = false;
 let unreadableBackup = null;
+let distanceInsightsChartExpanded = false;
 
 // ============ VMA ============
 const VMA_PERCENTAGES = [
@@ -380,6 +381,20 @@ let converterTimeValue = null;
 let converterPaceValue = null;
 let converterDistanceFixed = false;
 
+function setConverterDistance(distance) {
+    document.getElementById('convDistance').value = String(distance);
+    updateConverter('distance');
+    document.getElementById('convHours').focus();
+}
+
+function updateConverterDistanceOptions(value) {
+    document.querySelectorAll('[data-converter-distance]').forEach(button => {
+        const selected = value !== '' && Number(value.replace(',', '.')) === Number(button.dataset.converterDistance);
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-pressed', String(selected));
+    });
+}
+
 function converterParts(seconds, hours) {
     const hundredths = Math.round(seconds * 100);
     if (!Number.isSafeInteger(hundredths) || hundredths < 0) return null;
@@ -391,11 +406,25 @@ function converterParts(seconds, hours) {
     };
 }
 
+function readConverterNumber(input) {
+    if (input.value === '') return null;
+    if (input.type === 'number') {
+        return input.validity.valid && Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : null;
+    }
+    if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(input.value)) return null;
+    const value = Number(input.value.replace(',', '.'));
+    if (!Number.isFinite(value) ||
+        (input.dataset.min !== undefined && value < Number(input.dataset.min)) ||
+        (input.dataset.max !== undefined && value > Number(input.dataset.max))) return null;
+    return value;
+}
+
 function readConverterFields(ids, multipliers) {
     const fields = ids.map(id => document.getElementById(id));
-    if (fields.every(field => field.value === '') ||
-        fields.some(field => field.value !== '' && !field.validity.valid)) return null;
-    const value = fields.reduce((total, field, index) => total + Number(field.value || 0) * multipliers[index], 0);
+    if (fields.every(field => field.value === '')) return null;
+    const values = fields.map(field => field.value === '' ? 0 : readConverterNumber(field));
+    if (values.some(value => value === null)) return null;
+    const value = values.reduce((total, value, index) => total + value * multipliers[index], 0);
     return Number.isFinite(value) && value > 0 ? value : null;
 }
 
@@ -420,13 +449,14 @@ function updateConverter(changed) {
         converterDistanceFixed = distanceInput.value !== '';
         if (converterFixed === 'time') converterPaceValue = null;
         else converterTimeValue = null;
+        updateConverterDistanceOptions(distanceInput.value);
     }
 
     let distance = null;
     let distanceValid = true;
     if (converterDistanceFixed) {
-        distanceValid = distanceInput.validity.valid && Number(distanceInput.value) > 0;
-        if (distanceValid) distance = Number(distanceInput.value);
+        distance = readConverterNumber(distanceInput);
+        distanceValid = distance !== null;
     } else if (converterTimeValue !== null && converterPaceValue !== null) {
         distance = converterTimeValue / converterPaceValue;
         if (Number.isFinite(distance) && distance >= 0.001) {
@@ -438,6 +468,7 @@ function updateConverter(changed) {
     } else {
         distanceInput.value = '';
     }
+    updateConverterDistanceOptions(distanceInput.value);
     const result = converterValue !== null && distanceValid && (distance || converterFixed !== 'time')
         ? FractionneCore.calculateEquivalents(distance || 1, converterFixed, converterValue) : null;
     const paceParts = result && converterParts(result.pace, false);
@@ -514,6 +545,7 @@ distanceBtns.forEach(btn => {
         } else {
             document.getElementById('customDistance').classList.remove('active');
             selectedDistance = parseInt(btn.dataset.distance);
+            document.getElementById('minutesInput').focus();
         }
     });
 });
@@ -542,6 +574,7 @@ inverseDistanceBtns.forEach(btn => {
         } else {
             document.getElementById('inverseCustomDistance').classList.remove('active');
             inverseSelectedDistance = parseInt(btn.dataset.distance);
+            document.getElementById('paceMinInput').focus();
         }
     });
     updateDistanceAccessibility('#inverseDistanceSelector');
@@ -569,28 +602,33 @@ function readCalculatorValue(id, label) {
     return value;
 }
 
+function setupInputNavigation(input, next, isComplete) {
+    input.setAttribute('enterkeyhint', next ? 'next' : 'done');
+    input.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && !event.isComposing) {
+            event.preventDefault();
+            if (next) next.focus();
+            else input.blur();
+        }
+    });
+    if (isComplete && next) {
+        input.addEventListener('input', event => {
+            if (!event.isComposing && !(event.inputType || '').startsWith('delete') && isComplete(input)) {
+                next.focus();
+            }
+        });
+    }
+}
+
 function setupCalculatorInputs(ids, buttonSelector) {
     const inputs = ids.map(id => document.getElementById(id));
     const calculateButton = document.querySelector(buttonSelector);
 
     inputs.forEach((input, index) => {
         const next = inputs[index + 1] || calculateButton;
-        input.setAttribute('enterkeyhint', index === inputs.length - 1 ? 'done' : 'next');
-
-        input.addEventListener('input', function(event) {
-            invalidateResult();
-            if (index > 0 && this.validity.valid && /^\d{2}$/.test(this.value) &&
-                !event.isComposing && !(event.inputType || '').startsWith('delete')) {
-                next.focus();
-            }
-        });
-
-        input.addEventListener('keydown', function(event) {
-            if (event.key === 'Enter' && !event.isComposing) {
-                event.preventDefault();
-                next.focus();
-            }
-        });
+        input.addEventListener('input', invalidateResult);
+        setupInputNavigation(input, next, field =>
+            index > 0 && field.validity.valid && /^\d{2}$/.test(field.value));
     });
 }
 
@@ -603,7 +641,32 @@ setupCalculatorInputs(
     '#inverseCard .calculate-btn'
 );
 
+function setupConverterInputs() {
+    const ids = ['convDistance', 'convHours', 'convMinutes', 'convSeconds', 'convPaceMin', 'convPaceSec', 'convSpeed'];
+    const inputs = ids.map(id => document.getElementById(id));
+
+    inputs.forEach((input, index) => {
+        const next = inputs[index + 1];
+        setupInputNavigation(input, next, field => {
+            if (readConverterNumber(field) === null) return false;
+            const completeMinutes = field.id === 'convMinutes' && /^\d{2}$/.test(field.value);
+            const completeSeconds = (field.id === 'convSeconds' || field.id === 'convPaceSec') &&
+                /^\d{1,2}[.,]\d{2}$/.test(field.value);
+            return completeMinutes || completeSeconds;
+        });
+    });
+}
+
+setupConverterInputs();
+setupInputNavigation(document.getElementById('vmaInput'), document.getElementById('vmaDistanceSelect'));
+
 document.querySelectorAll('input[type="number"]').forEach(input => {
+    input.addEventListener('focus', function() {
+        this.select();
+    });
+});
+
+document.querySelectorAll('#paceTab input[type="text"]').forEach(input => {
     input.addEventListener('focus', function() {
         this.select();
     });
@@ -784,6 +847,95 @@ function renderMonthlySummary() {
                 </div>
             </div>
         </div>`;
+}
+
+function renderDistanceInsights() {
+    const container = document.getElementById('distanceInsights');
+    if (sessions.length === 0) {
+        container.innerHTML = '';
+        container.hidden = true;
+        distanceInsightsChartExpanded = false;
+        return;
+    }
+
+    const summary = FractionneCore.summarizeTrainingDistances(sessions);
+    container.hidden = false;
+    container.innerHTML = `
+        <div class="distance-insights-header">
+            <div class="distance-insights-title">Séances par distance</div>
+            <button type="button" class="distance-insights-toggle" aria-expanded="${distanceInsightsChartExpanded}"
+                    onclick="toggleDistanceInsightsChart()">
+                ${distanceInsightsChartExpanded ? 'Masquer le graphique' : 'Voir l’évolution court / long'}
+            </button>
+        </div>
+        <div class="distance-insights-counts">
+            ${summary.byDistance.map(({ distance, count }) => `
+                <div class="distance-insights-count">
+                    <strong>${distance} m</strong>
+                    <span>${count} séance${count > 1 ? 's' : ''}</span>
+                </div>
+            `).join('')}
+        </div>
+        <div class="distance-insights-chart" id="distanceInsightsChart" ${distanceInsightsChartExpanded ? '' : 'hidden'}>
+            <div class="distance-insights-chart-caption">
+                Séances par mois sur les 12 derniers mois d’activité — courtes : ≤ 400 m ; longues : &gt; 400 m.
+            </div>
+            ${renderTrainingDistanceChart(summary.months)}
+        </div>`;
+}
+
+function toggleDistanceInsightsChart() {
+    distanceInsightsChartExpanded = !distanceInsightsChartExpanded;
+    const chart = document.getElementById('distanceInsightsChart');
+    const button = document.querySelector('.distance-insights-toggle');
+    chart.hidden = !distanceInsightsChartExpanded;
+    button.setAttribute('aria-expanded', String(distanceInsightsChartExpanded));
+    button.textContent = distanceInsightsChartExpanded ? 'Masquer le graphique' : 'Voir l’évolution court / long';
+}
+
+function renderTrainingDistanceChart(months) {
+    if (months.length === 0) return '';
+
+    const width = 720;
+    const height = 240;
+    const padding = { top: 16, right: 12, bottom: 42, left: 36 };
+    const chartWidth = width - padding.left - padding.right;
+    const chartHeight = height - padding.top - padding.bottom;
+    const maxCount = Math.max(1, ...months.map(month => Math.max(month.short, month.long)));
+    const groupWidth = chartWidth / months.length;
+    const barWidth = Math.min(14, (groupWidth - 8) / 2);
+    const gridLines = [0, Math.ceil(maxCount / 2), maxCount]
+        .filter((value, index, values) => values.indexOf(value) === index)
+        .map(value => {
+            const y = padding.top + chartHeight * (1 - value / maxCount);
+            return `<line x1="${padding.left}" y1="${y}" x2="${width - padding.right}" y2="${y}" stroke="#E5E7EB"/>
+                <text x="${padding.left - 6}" y="${y + 4}" text-anchor="end" font-size="10" fill="#6B7280">${value}</text>`;
+        }).join('');
+    const bars = months.map((month, index) => {
+        const center = padding.left + groupWidth * (index + 0.5);
+        const shortHeight = chartHeight * month.short / maxCount;
+        const longHeight = chartHeight * month.long / maxCount;
+        const shortX = center - barWidth - 2;
+        const longX = center + 2;
+        return `<rect x="${shortX}" y="${padding.top + chartHeight - shortHeight}" width="${barWidth}" height="${shortHeight}" rx="2" fill="#059669">
+                    <title>${month.label} : ${month.short} séance${month.short === 1 ? '' : 's'} courte${month.short === 1 ? '' : 's'}</title>
+                </rect>
+                <rect x="${longX}" y="${padding.top + chartHeight - longHeight}" width="${barWidth}" height="${longHeight}" rx="2" fill="#4F46E5">
+                    <title>${month.label} : ${month.long} séance${month.long === 1 ? '' : 's'} longue${month.long === 1 ? '' : 's'}</title>
+                </rect>
+                <text x="${center}" y="${height - 12}" text-anchor="middle" font-size="9" fill="#6B7280">${month.label}</text>`;
+    }).join('');
+
+    return `<div class="distance-insights-legend" aria-hidden="true">
+                <span><i class="short"></i>Courtes (≤ 400 m)</span>
+                <span><i class="long"></i>Longues (&gt; 400 m)</span>
+            </div>
+            <div class="chart-canvas-wrap">
+                <svg class="distance-insights-svg" viewBox="0 0 ${width} ${height}" role="img"
+                     aria-label="Nombre de séances courtes et longues par mois">
+                    ${gridLines}${bars}
+                </svg>
+            </div>`;
 }
 
 // ============ GRAPHIQUE ============
@@ -1168,6 +1320,7 @@ function displaySessions() {
     const container = document.getElementById('sessionsList');
 
     renderMonthlySummary();
+    renderDistanceInsights();
 
     if (sessions.length === 0) {
         container.innerHTML = `<div class="empty-history"><div class="empty-history-icon">📊</div><p>Aucune séance enregistrée</p></div>`;
@@ -1276,38 +1429,17 @@ function setupSessionAutoJump(index) {
 
     if (!minMinInput) return;
 
-    minMinInput.addEventListener('input', function() {
-        if (this.value.length >= 2) {
-            minSecInput.focus();
-            minSecInput.select();
-        }
+    const timeInputs = [minMinInput, minSecInput, maxMinInput, maxSecInput];
+    const targets = [minSecInput, maxMinInput, maxSecInput, document.getElementById(`comment${index}`)];
+    [minSecInput, maxSecInput].forEach(input => {
+        input.addEventListener('input', function() {
+            const val = parseInt(this.value) || 0;
+            if (val > 59) this.value = 59;
+            if (val < 0) this.value = 0;
+        });
     });
-
-    minSecInput.addEventListener('input', function() {
-        let val = parseInt(this.value) || 0;
-        if (val > 59) this.value = 59;
-        if (val < 0) this.value = 0;
-
-        if (this.value.length >= 2) {
-            maxMinInput.focus();
-            maxMinInput.select();
-        }
-    });
-
-    maxMinInput.addEventListener('input', function() {
-        if (this.value.length >= 2) {
-            maxSecInput.focus();
-            maxSecInput.select();
-        }
-    });
-
-    maxSecInput.addEventListener('input', function() {
-        let val = parseInt(this.value) || 0;
-        if (val > 59) this.value = 59;
-        if (val < 0) this.value = 0;
-    });
-
-    [minMinInput, minSecInput, maxMinInput, maxSecInput].forEach(input => {
+    timeInputs.forEach((input, position) => {
+        setupInputNavigation(input, targets[position], field => field.validity.valid && /^\d{2}$/.test(field.value));
         input.addEventListener('focus', function() {
             this.select();
         });

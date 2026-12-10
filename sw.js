@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fractionne-v5';
+const CACHE_NAME = 'fractionne-v9';
 const ASSETS = ['./', './core.js', './app.js', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', event => {
