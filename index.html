@@ -1428,6 +1428,13 @@
             cursor: pointer;
             margin-top: 10px;
         }
+        .composed-block { border: 1px solid #E5E7EB; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+        .composed-block-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .composed-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+        .composed-fields label { font-size: 12px; color: #374151; }
+        .composed-fields input, .composed-setting { width: 100%; padding: 8px 4px; border: 2px solid #C4B5FD; border-radius: 8px; font-size: 16px; }
+        .composed-action { padding: 8px 12px; border: 0; border-radius: 8px; color: #4338CA; background: #EDE9FE; font-weight: 700; cursor: pointer; }
+        .composed-note { font-size: 13px; color: #6B7280; margin: 8px 0 16px; }
     </style>
 </head>
 <body>
@@ -1449,6 +1456,7 @@
             <div class="calc-mode-tabs">
                 <button class="calc-mode-btn active" id="modeNormalBtn" aria-pressed="true" onclick="switchCalcMode('normal')">Temps → Allure</button>
                 <button class="calc-mode-btn" id="modeInverseBtn" aria-pressed="false" onclick="switchCalcMode('inverse')">Allure → Temps</button>
+                <button class="calc-mode-btn" id="modeComposedBtn" aria-pressed="false" onclick="switchCalcMode('composed')">Séance composée</button>
             </div>
             <div class="card">
                 <div class="input-group">
@@ -1561,6 +1569,25 @@
                 <button class="calculate-btn" onclick="calculateInverse()">Calculer le temps</button>
             </div>
 
+            <div class="card" id="composedCard" style="display:none;">
+                <p class="composed-note">Ajoutez les étapes dans l’ordre. Pour alterner 8 × 200 m et 8 × 300 m, créez deux étapes d’une répétition et répétez le cycle 8 fois.</p>
+                <div id="composedBlocks"></div>
+                <button type="button" class="composed-action" onclick="addComposedBlock()">+ Ajouter une étape</button>
+                <div class="input-group" style="margin-top:20px">
+                    <label for="composedCycles">Répéter le cycle</label>
+                    <input class="composed-setting" type="number" inputmode="numeric" id="composedCycles" value="1" min="1" max="30" step="1">
+                </div>
+                <div class="input-group">
+                    <label>Récupération entre chaque répétition</label>
+                    <div class="time-input-container">
+                        <div class="time-input-group"><div class="time-input-label">Minutes</div><input type="number" inputmode="numeric" class="time-input" id="composedRestMin" aria-label="Récupération composée : minutes" value="1" min="0" max="30"></div>
+                        <div class="time-separator">:</div>
+                        <div class="time-input-group"><div class="time-input-label">Secondes</div><input type="number" inputmode="numeric" class="time-input" id="composedRestSec" aria-label="Récupération composée : secondes" value="30" min="0" max="59"></div>
+                    </div>
+                </div>
+                <button class="calculate-btn" onclick="calculateComposedSession()">Calculer la séance</button>
+            </div>
+
             <div class="card result" id="result">
                 <div class="result-pace" id="resultPace">5:30</div>
                 <div class="result-label">min/km</div>
@@ -1578,6 +1605,7 @@
                         <span class="result-detail-value" id="speed">-</span>
                     </div>
                 </div>
+                <div id="composedResultDetails" class="composed-note" hidden></div>
                 <button class="save-session-btn" onclick="saveSession()">💾 Enregistrer la séance</button>
                 <button class="launch-timer-btn" onclick="launchTimer()">▶️ Lancer le timer</button>
             </div>

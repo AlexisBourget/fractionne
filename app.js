@@ -596,10 +596,13 @@ function switchCalcMode(mode) {
     invalidateResult();
     document.getElementById('modeNormalBtn').classList.toggle('active', mode === 'normal');
     document.getElementById('modeInverseBtn').classList.toggle('active', mode === 'inverse');
+    document.getElementById('modeComposedBtn').classList.toggle('active', mode === 'composed');
     document.getElementById('modeNormalBtn').setAttribute('aria-pressed', String(mode === 'normal'));
     document.getElementById('modeInverseBtn').setAttribute('aria-pressed', String(mode === 'inverse'));
+    document.getElementById('modeComposedBtn').setAttribute('aria-pressed', String(mode === 'composed'));
     document.querySelector('#calculatorTab > .card').style.display = mode === 'normal' ? 'block' : 'none';
     document.getElementById('inverseCard').style.display = mode === 'inverse' ? 'block' : 'none';
+    document.getElementById('composedCard').style.display = mode === 'composed' ? 'block' : 'none';
     document.getElementById('result').classList.remove('show');
     document.getElementById('timerCard').style.display = 'none';
     document.getElementById('distanceHistory').style.display = 'none';
@@ -669,6 +672,7 @@ const repsInput = document.getElementById('repsInput');
 function invalidateResult() {
     currentResult = null;
     document.getElementById('result').classList.remove('show');
+    document.getElementById('composedResultDetails').hidden = true;
     document.getElementById('distanceHistory').style.display = 'none';
 }
 
@@ -740,6 +744,103 @@ function setupConverterInputs() {
 
 setupConverterInputs();
 setupInputNavigation(document.getElementById('vmaInput'), document.getElementById('vmaDistanceSelect'));
+
+function addComposedBlock(block = { distance: 200, timePerRep: 45, reps: 1 }) {
+    const container = document.getElementById('composedBlocks');
+    if (container.children.length >= 20) {
+        showToast('❌ 20 étapes maximum');
+        return;
+    }
+    const row = document.createElement('div');
+    row.className = 'composed-block';
+    row.innerHTML = `<div class="composed-block-header"><strong class="composed-block-title"></strong>
+        <button type="button" class="composed-action">Supprimer</button></div>
+        <div class="composed-fields">
+            <label>Distance m<input type="number" inputmode="numeric" min="1" step="1" data-field="distance"></label>
+            <label>Minutes<input type="number" inputmode="numeric" min="0" max="99" step="1" data-field="minutes"></label>
+            <label>Secondes<input type="number" inputmode="numeric" min="0" max="59" step="1" data-field="seconds"></label>
+            <label>Répétitions<input type="number" inputmode="numeric" min="1" max="30" step="1" data-field="reps"></label>
+        </div>`;
+    row.querySelector('[data-field="distance"]').value = block.distance;
+    row.querySelector('[data-field="minutes"]').value = Math.floor(block.timePerRep / 60);
+    row.querySelector('[data-field="seconds"]').value = block.timePerRep % 60;
+    row.querySelector('[data-field="reps"]').value = block.reps;
+    row.querySelector('button').addEventListener('click', () => {
+        if (container.children.length === 1) {
+            showToast('❌ Conservez au moins une étape');
+            return;
+        }
+        row.remove();
+        renumberComposedBlocks();
+        invalidateResult();
+    });
+    const inputs = [...row.querySelectorAll('input')];
+    inputs.forEach((input, index) => {
+        input.addEventListener('input', invalidateResult);
+        input.addEventListener('focus', () => input.select());
+        setupInputNavigation(input, inputs[index + 1], field =>
+            index > 0 && field.validity.valid && /^\d{2}$/.test(field.value));
+    });
+    container.appendChild(row);
+    renumberComposedBlocks();
+    invalidateResult();
+}
+
+function renumberComposedBlocks() {
+    document.querySelectorAll('#composedBlocks .composed-block').forEach((row, index) => {
+        row.querySelector('.composed-block-title').textContent = `Étape ${index + 1}`;
+        row.querySelector('button').setAttribute('aria-label', `Supprimer l’étape ${index + 1}`);
+    });
+}
+
+function composedDescription(session) {
+    const parts = session.blocks.map(block =>
+        `${block.reps} × ${block.distance} m (${FractionneCore.formatClock(block.timePerRep)})`);
+    return `${session.cycles} × [${parts.join(' → ')}]`;
+}
+
+function calculateComposedSession() {
+    const read = (input, label) => {
+        const value = Number(input.value);
+        if (input.value === '' || !input.validity.valid || !Number.isSafeInteger(value)) {
+            input.focus();
+            throw new Error(`Vérifiez ${label}`);
+        }
+        return value;
+    };
+    try {
+        const blocks = [...document.querySelectorAll('#composedBlocks .composed-block')].map(row => {
+            const field = name => row.querySelector(`[data-field="${name}"]`);
+            return {
+                distance: read(field('distance'), 'la distance'),
+                timePerRep: read(field('minutes'), 'les minutes') * 60 + read(field('seconds'), 'les secondes'),
+                reps: read(field('reps'), 'les répétitions')
+            };
+        });
+        const cycles = read(document.getElementById('composedCycles'), 'le nombre de cycles');
+        const rest = read(document.getElementById('composedRestMin'), 'les minutes de récupération') * 60 +
+            read(document.getElementById('composedRestSec'), 'les secondes de récupération');
+        currentResult = FractionneCore.calculateComposed(blocks, cycles, rest);
+        document.getElementById('resultPace').textContent = currentResult.pace;
+        document.getElementById('result').querySelector('.result-label').textContent = 'min/km — allure moyenne des efforts';
+        document.getElementById('totalDistance').textContent = `${currentResult.totalDistance} km`;
+        document.getElementById('totalTime').textContent = currentResult.totalTime;
+        document.getElementById('speed').textContent = `${currentResult.speed} km/h`;
+        const details = document.getElementById('composedResultDetails');
+        details.textContent = `${composedDescription(currentResult)} · ${currentResult.reps} répétitions`;
+        details.hidden = false;
+        document.getElementById('distanceHistory').style.display = 'none';
+        document.getElementById('result').classList.add('show');
+        document.getElementById('result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (error) {
+        showToast(`❌ ${error.message}`);
+    }
+}
+
+addComposedBlock();
+['composedCycles', 'composedRestMin', 'composedRestSec'].forEach(id => {
+    document.getElementById(id).addEventListener('input', invalidateResult);
+});
 
 document.querySelectorAll('input[type="number"]').forEach(input => {
     input.addEventListener('focus', function() {
@@ -1124,8 +1225,10 @@ function shareSession(index) {
     const s = sessions[index];
     if (!s) return;
     const date = new Date(s.timestamp).toLocaleDateString('fr-FR', { day:'numeric', month:'short', year:'numeric' });
-    let text = `🏃 Fractionné ${date}\n${s.reps}×${s.distance}m — Allure cible : ${s.pace} min/km`;
-    if (s.restPerRep > 0) text += `\nRécup : ${s.restMin||0}:${(s.restSec||0).toString().padStart(2,'0')}`;
+    let text = s.type === 'composed'
+        ? `🏃 Fractionné ${date}\n${composedDescription(s)} — Allure moyenne : ${s.pace} min/km`
+        : `🏃 Fractionné ${date}\n${s.reps}×${s.distance}m — Allure cible : ${s.pace} min/km`;
+    if (s.restPerRep > 0) text += `\nRécup : ${FractionneCore.formatClock(s.restPerRep)}`;
     if (s.minTime) text += `\n⚡ Meilleur : ${s.minTime}`;
     if (s.maxTime) text += `  🐌 Moins bon : ${s.maxTime}`;
     if (s.comment) text += `\n💬 ${s.comment}`;
@@ -1228,7 +1331,7 @@ function saveSession() {
     if (!saveSessions([{ ...currentResult, timestamp }, ...sessions])) return;
 
     showToast('✅ Séance enregistrée !');
-    displayDistanceHistory(currentResult.distance);
+    if (currentResult.type !== 'composed') displayDistanceHistory(currentResult.distance);
 }
 
 // ============ HISTORIQUE ============
@@ -1349,6 +1452,19 @@ function reuseSession(index) {
     const session = sessions[index];
     if (!session) return;
 
+    if (session.type === 'composed') {
+        switchCalcMode('composed');
+        document.getElementById('composedBlocks').replaceChildren();
+        session.blocks.forEach(block => addComposedBlock(block));
+        document.getElementById('composedCycles').value = session.cycles;
+        document.getElementById('composedRestMin').value = Math.floor(session.restPerRep / 60);
+        document.getElementById('composedRestSec').value = session.restPerRep % 60;
+        switchTab('calculator');
+        calculateComposedSession();
+        showToast('✅ Séance rechargée dans le calculateur');
+        return;
+    }
+
     // Charger la distance
     const presets = [200, 300, 400, 800, 1000, 1200];
     selectedDistance = null;
@@ -1379,6 +1495,13 @@ function reuseSession(index) {
     switchTab('calculator');
     calculate();
     showToast('✅ Séance rechargée dans le calculateur');
+}
+
+function saveComposedComment(index) {
+    const updated = { ...sessions[index], comment: document.getElementById(`comment${index}`).value.trim() };
+    if (!saveSessions(sessions.map((session, sessionIndex) => sessionIndex === index ? updated : session))) return;
+    displaySessions();
+    showToast('✅ Commentaire enregistré');
 }
 
 function saveActualTimes(index) {
@@ -1434,17 +1557,19 @@ function displaySessions() {
     // Peupler le select distance
     updateFilterDistances(sessions);
 
-    let filtered = filterDist ? sessions.filter(s => s.distance == filterDist) : [...sessions];
+    let filtered = filterDist ? sessions.filter(s => s.type === 'composed'
+        ? s.blocks.some(block => block.distance === Number(filterDist)) : s.distance == filterDist) : [...sessions];
 
+    const sortDistance = session => session.type === 'composed' ? Math.min(...session.blocks.map(block => block.distance)) : session.distance;
     if (filterSort === 'date-asc')   filtered.sort((a,b) => a.timestamp - b.timestamp);
     else if (filterSort === 'date-desc') filtered.sort((a,b) => b.timestamp - a.timestamp);
-    else if (filterSort === 'dist-asc')  filtered.sort((a,b) => a.distance - b.distance);
-    else if (filterSort === 'dist-desc') filtered.sort((a,b) => b.distance - a.distance);
+    else if (filterSort === 'dist-asc')  filtered.sort((a,b) => sortDistance(a) - sortDistance(b));
+    else if (filterSort === 'dist-desc') filtered.sort((a,b) => sortDistance(b) - sortDistance(a));
 
     // Graphique si filtre par distance et ≥ 2 séances avec minTime
     let chartHTML = '';
     if (filterDist) {
-        chartHTML = renderChart(container, filtered, `${filterDist}m`);
+        chartHTML = renderChart(container, filtered.filter(s => s.type !== 'composed'), `${filterDist}m`);
     }
 
     container.innerHTML = chartHTML + filtered.map((session) => {
@@ -1455,6 +1580,26 @@ function displaySessions() {
             day: 'numeric', month: 'long', year: 'numeric',
             hour: '2-digit', minute: '2-digit'
         });
+
+        if (session.type === 'composed') {
+            return `<div class="session-item">
+                <div class="session-header"><div class="session-date">${dateStr}</div>
+                    <div class="session-actions">
+                        <button class="share-btn" aria-label="Partager la séance" onclick="shareSession(${realIndex})">📤</button>
+                        <button class="session-reuse" onclick="reuseSession(${realIndex})">♻️ Réutiliser</button>
+                        <button class="session-delete" aria-label="Supprimer la séance" onclick="deleteSession(${realIndex})">🗑️</button>
+                    </div>
+                </div>
+                <div class="session-target">Séance composée · allure moyenne : ${session.pace} min/km</div>
+                <div class="session-info">
+                    <div class="session-info-item">${composedDescription(session)}</div>
+                    <div class="session-info-item">Total : <span class="session-info-value">${session.totalDistance} km · ${session.totalTime}</span></div>
+                    <div class="session-info-item">Récupération : <span class="session-info-value">${FractionneCore.formatClock(session.restPerRep)}</span></div>
+                </div>
+                <div class="session-comment"><textarea id="comment${realIndex}" aria-label="Commentaire de la séance" placeholder="Commentaire (optionnel)...">${escapeHtml(session.comment || '')}</textarea></div>
+                <button class="save-actual-btn" onclick="saveComposedComment(${realIndex})">💾 Enregistrer le commentaire</button>
+            </div>`;
+        }
 
         const minMinVal = session.minTime ? session.minTime.split(':')[0] : '';
         const minSecVal = session.minTime ? session.minTime.split(':')[1] : '';
@@ -1515,7 +1660,8 @@ function displaySessions() {
 function updateFilterDistances(sessionList) {
     const sel = document.getElementById('filterDistance');
     const current = sel.value;
-    const distances = [...new Set(sessionList.map(s => s.distance))].sort((a,b)=>a-b);
+    const distances = [...new Set(sessionList.flatMap(s => s.type === 'composed'
+        ? s.blocks.map(block => block.distance) : [s.distance]))].sort((a,b)=>a-b);
     sel.innerHTML = '<option value="">Toutes distances</option>' +
         distances.map(d => `<option value="${d}" ${current==d?'selected':''}>${d}m</option>`).join('');
 }
@@ -1583,6 +1729,8 @@ function launchTimer() {
     if (!currentResult) return;
 
     const restTime = currentResult.restPerRep || 0;
+    const steps = currentResult.type === 'composed' ? FractionneCore.composedSteps(currentResult) : null;
+    const firstEffort = steps ? steps[0].timePerRep : currentResult.timePerRep;
 
     if (timerState.interval) clearInterval(timerState.interval);
     releaseWakeLock();
@@ -1592,10 +1740,11 @@ function launchTimer() {
         running: false,
         phase: 'effort',
         currentRep: 1,
-        timeLeft: currentResult.timePerRep,
+        timeLeft: firstEffort,
         totalReps: currentResult.reps,
-        effortTime: currentResult.timePerRep,
+        effortTime: firstEffort,
         recoveryTime: restTime,
+        steps,
         finished: false
     };
 
@@ -1675,6 +1824,7 @@ function resetTimer() {
     timerState.running = false;
     timerState.phase = 'effort';
     timerState.currentRep = 1;
+    if (timerState.steps) timerState.effortTime = timerState.steps[0].timePerRep;
     timerState.timeLeft = timerState.effortTime;
     timerState.finished = false;
     document.getElementById('timerStartPause').textContent = '▶️ Démarrer';
@@ -1708,6 +1858,7 @@ function onPhaseEnd() {
             timerState.timeLeft = timerState.recoveryTime;
         } else {
             timerState.currentRep++;
+            if (timerState.steps) timerState.effortTime = timerState.steps[timerState.currentRep - 1].timePerRep;
             timerState.timeLeft = timerState.effortTime;
         }
     } else {
@@ -1716,6 +1867,7 @@ function onPhaseEnd() {
         setTimeout(() => beep(880, 250), 200);
         timerState.phase = 'effort';
         timerState.currentRep++;
+        if (timerState.steps) timerState.effortTime = timerState.steps[timerState.currentRep - 1].timePerRep;
         timerState.timeLeft = timerState.effortTime;
     }
     updateTimerDisplay();
@@ -1767,7 +1919,8 @@ function updateTimerDisplay() {
     }
 
     document.getElementById('timerRep').textContent =
-        `Rép ${timerState.currentRep} / ${timerState.totalReps}`;
+        `Rép ${timerState.currentRep} / ${timerState.totalReps}` +
+        (timerState.steps ? ` · ${timerState.steps[timerState.currentRep - 1].distance} m` : '');
 
     document.querySelectorAll('.timer-progress-dot').forEach((dot, i) => {
         dot.classList.remove('done', 'active');

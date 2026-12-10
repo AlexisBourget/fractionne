@@ -8,7 +8,10 @@ Dans **Allures**, choisir 10 km, semi, marathon ou saisir une distance personnal
 
 Dans les champs numériques, utiliser **Suivant** ou **Entrée** pour passer au champ suivant. Dans le calculateur et les temps réels, la saisie de deux chiffres fait avancer automatiquement. Dans le convertisseur, les minutes du chrono et les secondes saisies avec deux décimales avancent automatiquement ; les autres valeurs restent modifiables.
 
+Dans le calculateur, **Séance composée** permet de saisir des étapes ordonnées avec leur distance, temps cible et nombre de répétitions, puis de répéter l'ensemble du cycle. Par exemple, deux étapes de 1 × 200 m et 1 × 300 m répétées 8 fois produisent 16 efforts alternés ; un cycle unique avec plusieurs étapes permet une pyramide. Une récupération commune est appliquée entre tous les efforts, jamais après le dernier. Le timer suit chaque étape ; l'allure et la vitesse affichées sont les moyennes des efforts, hors récupération. Les séances composées sont enregistrables, réutilisables et incluses dans les sauvegardes. Les temps réels min/max ne sont pas comparés entre distances différentes.
+
 Dans **Historique**, le nombre de séances est regroupé par distance de répétition. Le graphique compare par mois les séances courtes (jusqu’à 400 m) et longues (au-delà de 400 m), sur les 12 derniers mois d’activité.
+Une séance composée apparaît une fois pour chaque distance présente et peut être comptée à la fois parmi les séances courtes et longues.
 
 ## Publication
 

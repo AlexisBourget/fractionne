@@ -2,7 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { normalizeSessions, normalizeBackup, calculateEquivalents, summarizeTrainingDistances } = require('./core.js');
+const { normalizeSessions, normalizeBackup, calculateEquivalents, summarizeTrainingDistances,
+    calculateComposed, composedSteps } = require('./core.js');
 
 const legacySession = {
     distance: 400, timePerRep: 90, minutes: 1, seconds: 30, reps: 5,
@@ -105,6 +106,35 @@ test('un échec de stockage des séances rétablit la VMA avant import', async (
     await app.context.restoreData();
     assert.equal(app.storage.get('fractionne_vma'), previous);
     assert.match(app.context.message, /impossible/);
+});
+
+test('une alternance répète les étapes et calcule les totaux avec récupération', () => {
+    const blocks = [{ distance: 200, timePerRep: 45, reps: 1 }, { distance: 300, timePerRep: 70, reps: 1 }];
+    const session = calculateComposed(blocks, 8, 30);
+    assert.equal(session.reps, 16);
+    assert.equal(session.totalDistance, '4.00');
+    assert.equal(session.totalTime, '22:50');
+    assert.equal(session.pace, '3:50');
+    const steps = composedSteps(session);
+    assert.deepEqual(steps.map(step => step.distance), Array.from({ length: 16 }, (_, i) => i % 2 ? 300 : 200));
+    const restored = normalizeSessions([{ ...session, timestamp: 1700000000000 }])[0];
+    assert.deepEqual(restored.blocks, blocks);
+    assert.equal(restored.totalTime, '22:50');
+});
+
+test('une pyramide conserve son ordre et refuse les données incorrectes', () => {
+    const blocks = [200, 400, 800, 400, 200].map(distance => ({ distance, timePerRep: distance / 4, reps: 1 }));
+    const session = calculateComposed(blocks, 1, 0);
+    assert.deepEqual(composedSteps(session).map(step => step.distance), [200, 400, 800, 400, 200]);
+    assert.equal(session.totalDistance, '2.00');
+    assert.throws(() => calculateComposed([{ distance: 200, timePerRep: 0, reps: 1 }], 1, 0));
+    assert.throws(() => calculateComposed([{ distance: 200, timePerRep: 6000, reps: 1 }], 1, 0));
+    assert.throws(() => calculateComposed(blocks, 0, 0));
+    assert.throws(() => calculateComposed([{ distance: 200, timePerRep: 30, reps: 30 }], 30, 0), /300/);
+    const summary = summarizeTrainingDistances([{ ...session, timestamp: 1700000000000 }]);
+    assert.deepEqual(summary.byDistance, [{ distance: 200, count: 1 }, { distance: 400, count: 1 }, { distance: 800, count: 1 }]);
+    assert.equal(summary.months[11].short, 1);
+    assert.equal(summary.months[11].long, 1);
 });
 
 test('un chrono et une distance donnent une allure non arrondie', () => {

@@ -13,10 +13,63 @@
         return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
     }
 
+    function calculateComposed(blocks, cycles, restPerRep) {
+        if (!Array.isArray(blocks) || blocks.length < 1 || blocks.length > 20 ||
+            !Number.isSafeInteger(cycles) || cycles < 1 || cycles > 30 ||
+            !Number.isSafeInteger(restPerRep) || restPerRep < 0 || restPerRep > 1859) {
+            throw new Error('Paramètres de séance composée invalides');
+        }
+        let count = 0, distance = 0, effort = 0;
+        const normalized = blocks.map(block => {
+            if (!block || !Number.isSafeInteger(block.distance) || block.distance < 1 ||
+                !Number.isSafeInteger(block.timePerRep) || block.timePerRep < 1 || block.timePerRep > 5999 ||
+                !Number.isSafeInteger(block.reps) || block.reps < 1 || block.reps > 30) {
+                throw new Error('Vérifiez la distance, le temps et les répétitions de chaque étape');
+            }
+            count += block.reps;
+            distance += block.distance * block.reps;
+            effort += block.timePerRep * block.reps;
+            return { distance: block.distance, timePerRep: block.timePerRep, reps: block.reps };
+        });
+        count *= cycles;
+        distance *= cycles;
+        effort *= cycles;
+        const total = effort + restPerRep * (count - 1);
+        const pace = Math.round(effort * 1000 / distance);
+        if (count > 300 || ![distance, effort, total, pace].every(Number.isSafeInteger) || pace < 1) {
+            throw new Error('Séance trop grande ou allure invalide (300 répétitions maximum)');
+        }
+        return {
+            type: 'composed', blocks: normalized, cycles, restPerRep, reps: count,
+            totalDistance: (distance / 1000).toFixed(2), totalTime: formatClock(total),
+            pace: formatClock(pace), speed: (3.6 * distance / effort).toFixed(2)
+        };
+    }
+
+    function composedSteps(session) {
+        const steps = [];
+        for (let cycle = 0; cycle < session.cycles; cycle++) {
+            for (const block of session.blocks) {
+                for (let rep = 0; rep < block.reps; rep++) steps.push(block);
+            }
+        }
+        return steps;
+    }
+
     function normalizeSession(session) {
         if (!session || typeof session !== 'object' || Array.isArray(session)) {
             throw new Error('Séance invalide');
         }
+        if (session.type === 'composed') {
+            if (!Number.isSafeInteger(session.timestamp) || session.timestamp <= 0 ||
+                !Number.isFinite(new Date(session.timestamp).getTime()) ||
+                (session.comment != null && typeof session.comment !== 'string')) {
+                throw new Error('Séance composée invalide');
+            }
+            return { ...calculateComposed(session.blocks, session.cycles, session.restPerRep),
+                timestamp: session.timestamp, comment: session.comment || '' };
+        }
+        if (session.type !== undefined) throw new Error('Type de séance inconnu');
         const { distance, timePerRep, minutes, seconds, reps, timestamp } = session;
         if (![distance, timePerRep, minutes, seconds, reps, timestamp].every(Number.isSafeInteger) ||
             distance <= 0 || timePerRep <= 0 || minutes < 0 || seconds < 0 || seconds > 59 ||
@@ -108,7 +161,9 @@
         const distanceCounts = new Map();
         let latestTimestamp = 0;
         sessions.forEach(session => {
-            distanceCounts.set(session.distance, (distanceCounts.get(session.distance) || 0) + 1);
+            const distances = session.type === 'composed'
+                ? [...new Set(session.blocks.map(block => block.distance))] : [session.distance];
+            distances.forEach(distance => distanceCounts.set(distance, (distanceCounts.get(distance) || 0) + 1));
             latestTimestamp = Math.max(latestTimestamp, session.timestamp);
         });
 
@@ -137,15 +192,16 @@
             const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
             const monthIndex = monthIndexes.get(key);
             if (monthIndex === undefined) return;
-            if (session.distance <= 400) months[monthIndex].short++;
-            else months[monthIndex].long++;
+            const distances = session.type === 'composed' ? session.blocks.map(block => block.distance) : [session.distance];
+            if (distances.some(distance => distance <= 400)) months[monthIndex].short++;
+            if (distances.some(distance => distance > 400)) months[monthIndex].long++;
         });
 
         return { byDistance, months };
     }
 
     const api = {
-        parseClock, formatClock, normalizeSession, normalizeSessions, normalizeBackup,
+        parseClock, formatClock, normalizeSession, normalizeSessions, normalizeBackup, calculateComposed, composedSteps,
         calculateEquivalents, summarizeTrainingDistances
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
