@@ -501,7 +501,8 @@ function updateConverter(changed) {
     }
     const labels = { time: 'chrono', pace: 'allure', speed: 'vitesse' };
     hint.textContent = `Valeur conservée si la distance change : ${labels[converterFixed]}. Allure et chrono arrondis au centième ; distance calculée à 6 décimales.`;
-    const paceText = `${paceParts.minutes}:${paceParts.seconds.padStart(5, '0').replace('.', ',')}`;
+    const [secInt, secDec] = paceParts.fieldSeconds.split('.');
+    const paceText = `${paceParts.minutes}:${secInt.padStart(2, '0')}${secDec ? ',' + secDec : ''}`;
     const raceTime = km => formatRaceTime(Math.round(result.pace * km));
     document.getElementById('convResultText').textContent =
         `${paceText} min/km = ${result.speed.toFixed(2).replace('.', ',')} km/h\n` +
