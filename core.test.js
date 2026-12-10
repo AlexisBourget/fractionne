@@ -44,15 +44,16 @@ function createConverter() {
         'convPaceSec', 'convSpeed', 'convHint', 'convResult', 'convResultText']) {
         elements[id] = { value: '', style: {}, dataset: {}, validity: { valid: true } };
     }
-    for (const id of ['convHours', 'convMinutes', 'convPaceMin']) {
+    for (const id of ['convHours', 'convPaceMin']) {
         elements[id].type = 'number';
         Object.defineProperty(elements[id], 'valueAsNumber', { get() { return Number(this.value); } });
     }
-    for (const id of ['convDistance', 'convSeconds', 'convPaceSec', 'convSpeed']) {
+    for (const id of ['convDistance', 'convMinutes', 'convSeconds', 'convPaceSec', 'convSpeed']) {
         elements[id].type = 'text';
         elements[id].dataset.min = id === 'convDistance' || id === 'convSpeed' ? '0.001' : '0';
     }
     elements.convSeconds.dataset.max = elements.convPaceSec.dataset.max = '59.999999';
+    elements.convMinutes.dataset.max = '59';
     const script = fs.readFileSync(require.resolve('./app.js'), 'utf8');
     const start = script.indexOf('// ============ CONVERTISSEUR DISTANCE');
     const end = script.indexOf('// ============ MODE CALCULATEUR', start);
@@ -96,6 +97,18 @@ test('le convertisseur calcule chrono et distance manquants avec des décimales'
     converter.set('convSpeed', '12,5', 'speed');
     assert.equal(converter.elements.convMinutes.value, 24);
     converter.set('convSpeed', '0', 'speed');
+    assert.equal(converter.elements.convResult.style.display, 'none');
+});
+
+test('les minutes du chrono doivent être valides et inférieures à 60', () => {
+    const converter = createConverter();
+    converter.set('convDistance', '5', 'distance');
+    converter.set('convMinutes', '59', 'time');
+    assert.equal(converter.elements.convResult.style.display, 'block');
+    converter.set('convMinutes', '60', 'time');
+    assert.equal(converter.elements.convResult.style.display, 'none');
+    converter.elements.convMinutes.validity.valid = false;
+    converter.set('convMinutes', '1.5', 'time');
     assert.equal(converter.elements.convResult.style.display, 'none');
 });
 

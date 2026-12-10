@@ -1472,7 +1472,7 @@
                     <div class="time-input-container">
                         <div class="time-input-group">
                             <div class="time-input-label">Minutes</div>
-                            <input type="number" inputmode="numeric" class="time-input" id="minutesInput" aria-label="Temps par répétition : minutes" value="0" min="0">
+                            <input type="number" inputmode="numeric" class="time-input" id="minutesInput" aria-label="Temps par répétition : minutes" value="0" min="0" max="99">
                         </div>
                         <div class="time-separator">:</div>
                         <div class="time-input-group">
@@ -1709,9 +1709,9 @@
                 <div class="converter-field">
                     <span class="converter-label">Chrono</span>
                     <div class="converter-inputs">
-                        <input type="number" id="convHours" aria-label="Chrono : heures" inputmode="numeric" min="0" step="1" placeholder="hh" oninput="updateConverter('time')">
+                        <input type="number" id="convHours" aria-label="Chrono : heures" inputmode="numeric" min="0" max="99" step="1" placeholder="hh" oninput="updateConverter('time')">
                         <span>:</span>
-                        <input type="number" id="convMinutes" aria-label="Chrono : minutes" inputmode="numeric" min="0" max="59" step="1" placeholder="mm" oninput="updateConverter('time')">
+                        <input type="text" id="convMinutes" aria-label="Chrono : minutes" inputmode="numeric" pattern="[0-9]*" maxlength="2" data-min="0" data-max="59" placeholder="mm" oninput="updateConverter('time')">
                         <span>:</span>
                         <input type="text" id="convSeconds" aria-label="Chrono : secondes" inputmode="decimal" data-min="0" data-max="59.999999" placeholder="ss" oninput="updateConverter('time')">
                     </div>
@@ -1719,7 +1719,7 @@
                 <div class="converter-field">
                     <span class="converter-label">Allure (min/km)</span>
                     <div class="converter-inputs">
-                        <input type="number" id="convPaceMin" aria-label="Allure : minutes par kilomètre" inputmode="numeric" min="0" step="1" placeholder="mm" oninput="updateConverter('pace')">
+                        <input type="number" id="convPaceMin" aria-label="Allure : minutes par kilomètre" inputmode="numeric" min="0" max="99" step="1" placeholder="mm" oninput="updateConverter('pace')">
                         <span>:</span>
                         <input type="text" id="convPaceSec" aria-label="Allure : secondes par kilomètre" inputmode="decimal" data-min="0" data-max="59.999999" placeholder="ss" oninput="updateConverter('pace')">
                     </div>

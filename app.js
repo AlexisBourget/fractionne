@@ -407,9 +407,9 @@ function converterParts(seconds, hours) {
 }
 
 function readConverterNumber(input) {
-    if (input.value === '') return null;
+    if (input.value === '' || !input.validity.valid) return null;
     if (input.type === 'number') {
-        return input.validity.valid && Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : null;
+        return Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : null;
     }
     if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(input.value)) return null;
     const value = Number(input.value.replace(',', '.'));
@@ -664,6 +664,17 @@ document.querySelectorAll('input[type="number"]').forEach(input => {
     input.addEventListener('focus', function() {
         this.select();
     });
+});
+
+// Sur mobile, maxlength est ignoré par les champs numériques : on limite le nombre de chiffres.
+function limitNumberDigits(input) {
+    const limit = Number(input.dataset.maxdigits) || (input.max && input.step !== 'any' ? input.max.length : 0);
+    if (limit && /^\d+$/.test(input.value) && input.value.length > limit) {
+        input.value = input.value.slice(0, limit);
+    }
+}
+document.addEventListener('input', event => {
+    if (event.target.matches && event.target.matches('input[type="number"]')) limitNumberDigits(event.target);
 });
 
 document.querySelectorAll('#paceTab input[type="text"]').forEach(input => {

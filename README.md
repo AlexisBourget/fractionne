@@ -10,6 +10,10 @@ Dans les champs numériques, utiliser **Suivant** ou **Entrée** pour passer au 
 
 Dans **Historique**, le nombre de séances est regroupé par distance de répétition. Le graphique compare par mois les séances courtes (jusqu’à 400 m) et longues (au-delà de 400 m), sur les 12 derniers mois d’activité.
 
+## Publication
+
+Après avoir vérifié et commité les changements, lancer `python publier.py`. Le script pousse la branche suivie sur GitHub, puis déploie en production sur le projet Vercel lié. Il s'arrête en cas d'erreur ou de fichiers non commités. Git et Vercel CLI doivent être installés et authentifiés.
+
 ## Tests
 
 Avec Node.js :
